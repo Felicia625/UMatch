@@ -26,14 +26,15 @@ export const isAppError = (e: unknown): e is AppError =>
 export function friendlyAuthError(e: unknown): string {
   console.warn('friendlyAuthError:', e);
   switch ((e as { code?: string })?.code) {
+    // The technical detail goes to the console (above), never to the person using the app.
     case 'permission-denied':
-      return 'Permission denied by Firestore rules. Check the Rules tab in the Firebase console.';
+      return "You aren't allowed to do that. Log in again and try once more.";
     case 'not-found':
-      return 'Your profile document was not found in Firestore.';
+      return "We couldn't find that profile.";
     case 'unavailable':
       return 'Cannot reach the server. Check your internet connection.';
     case 'invalid-argument':
-      return `Firestore rejected the data (${(e as Error).message}).`;
+      return 'Some of the information was not accepted. Check it and try again.';
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
     case 'auth/user-not-found':
@@ -50,8 +51,7 @@ export function friendlyAuthError(e: unknown): string {
       return 'Too many attempts. Please wait a moment and try again.';
   }
   if (isAppError(e)) return e.message;
-  const detail = e instanceof Error ? e.message : String(e);
-  return `Something went wrong: ${detail}`;
+  return 'Something went wrong. Please try again.';
 }
 
 /** Creates the account + profile, sends the verification email, then signs out (user must verify first). */

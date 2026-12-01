@@ -18,7 +18,7 @@ export const DOWNLOADS: { android: DownloadInfo; windows: DownloadInfo } = {
     version: '',
     size: '',
     requirements: [
-      'Android 7.0 or newer', // the minimum for apps built with Expo SDK 57
+      'Android 7.0 or newer', // check against the minimum Android version of the Expo SDK / React Native version used for the build (SDK 58)
       'An internet connection',
       'When asked, allow your browser or file manager to install unknown apps (the APK does not come from Google Play)',
     ],

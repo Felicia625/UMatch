@@ -1,0 +1,41 @@
+# Runs on every push and pull request. Builds and releases (EAS, Vercel) stay manual on purpose.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx jest --ci
+      - name: Web build (proves the site still bundles; no secrets needed)
+        run: npx expo export -p web
+      - name: Expo dependency check (informational)
+        run: npx expo-doctor
+        continue-on-error: true
+
+  # Needs Java and downloads the Firestore emulator, so it is a separate job: a failure here does not hide the unit tests.
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run test:rules

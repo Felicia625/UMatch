@@ -58,16 +58,24 @@ export function subscribeToMatchEvents(
   onError: (e: unknown) => void,
 ): Unsubscribe {
   let first = true;
+  // The time of the last message seen per match. A match document also changes when its mode changes (a friend match
+  // becoming a dating match); that must not look like a new message from the other person.
+  const lastStamp = new Map<string, number>();
+  const stampOf = (v: unknown) => toDate(v)?.getTime() ?? 0;
   return onSnapshot(
     query(collection(db, 'matches'), where('users', 'array-contains', myId)),
     (snap) => {
       if (first) {
         first = false;
+        snap.docs.forEach((d) => lastStamp.set(d.id, stampOf(d.data({ serverTimestamps: 'estimate' }).timestamp)));
         return;
       }
       snap.docChanges().forEach((change) => {
-        if (change.doc.metadata.hasPendingWrites) return; // written by this phone
         const data = change.doc.data({ serverTimestamps: 'estimate' });
+        const stamp = stampOf(data.timestamp);
+        const previous = lastStamp.get(change.doc.id);
+        lastStamp.set(change.doc.id, stamp);
+        if (change.doc.metadata.hasPendingWrites) return; // written by this phone
         if (!Array.isArray(data.users) || data.users.length !== 2) return;
         const match: Match = {
           id: change.doc.id,
@@ -77,7 +85,7 @@ export function subscribeToMatchEvents(
           timestamp: toDate(data.timestamp),
         };
         if (change.type === 'added') onEvent({ kind: 'match', match });
-        else if (change.type === 'modified' && data.lastSenderId && data.lastSenderId !== myId) {
+        else if (change.type === 'modified' && data.lastSenderId && data.lastSenderId !== myId && stamp !== previous) {
           onEvent({ kind: 'message', match, text: match.lastMessage });
         }
       });
