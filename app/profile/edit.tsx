@@ -146,18 +146,30 @@ export default function EditProfile() {
     });
   }
 
+  // The browser's file dialog lets people pick any file (a PDF, say) even though only images are asked for, and the
+  // picker then throws. Any such failure ends up as a normal message instead of an unhandled error.
+  function pickerFailed(e: unknown) {
+    console.warn('Photo picker failed', e);
+    notify('That file cannot be used', 'Please choose a JPG, PNG or WebP photo.', 'image-outline');
+  }
+
   async function openGallery() {
-    const res = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.7,
-      base64: true,
-    });
-    if (!res.canceled) acceptPicked(res.assets[0]);
+    try {
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.7,
+        base64: true,
+      });
+      if (!res.canceled) acceptPicked(res.assets[0]);
+    } catch (e) {
+      pickerFailed(e);
+    }
   }
 
   function acceptPicked(asset: ImagePicker.ImagePickerAsset) {
+    if (asset.mimeType && !['image/jpeg', 'image/png', 'image/webp'].includes(asset.mimeType)) return pickerFailed(asset.mimeType);
     if (!asset.base64) return notify('Could not read that photo', 'Please pick a different one.', 'image-outline');
     setPhoto({ uri: asset.uri, base64: asset.base64 });
   }
@@ -165,8 +177,12 @@ export default function EditProfile() {
   async function openCamera() {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) return notify('Camera permission required', 'Allow camera access in your device settings to take a photo.', 'camera-outline');
-    const res = await ImagePicker.launchCameraAsync({ allowsEditing: true, aspect: [1, 1], quality: 0.7, base64: true });
-    if (!res.canceled) acceptPicked(res.assets[0]);
+    try {
+      const res = await ImagePicker.launchCameraAsync({ allowsEditing: true, aspect: [1, 1], quality: 0.7, base64: true });
+      if (!res.canceled) acceptPicked(res.assets[0]);
+    } catch (e) {
+      pickerFailed(e);
+    }
   }
 
   async function onSave() {
