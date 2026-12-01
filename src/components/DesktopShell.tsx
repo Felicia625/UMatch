@@ -6,12 +6,13 @@ import { isSignedIn, useAuth } from '../providers/AuthProvider';
 import { MAIN_TABS, NavRail, RailTab } from './SideNav';
 
 /** Which rail item a route belongs to (Edit Profile, the likes lists and My connections hang off Profile; a chat off Matches). */
-function activeKey(pathname: string): 'index' | 'matches' | 'profile' | 'guide' | 'settings' | null {
+function activeKey(pathname: string): 'index' | 'matches' | 'profile' | 'guide' | 'settings' | 'download' | null {
   if (pathname === '/' || pathname === '/index') return 'index';
   if (pathname.startsWith('/matches') || pathname.startsWith('/chat')) return 'matches';
   if (pathname === '/profile' || pathname === '/profile/edit' || pathname.startsWith('/lists') || pathname.startsWith('/connections')) return 'profile';
   if (pathname.startsWith('/guide')) return 'guide';
   if (pathname.startsWith('/settings')) return 'settings';
+  if (pathname.startsWith('/download')) return 'download';
   return null; // another person's profile, Terms, ...
 }
 
@@ -39,7 +40,7 @@ export function DesktopShell({ children }: { children: React.ReactNode }) {
   }));
   return (
     <View style={{ flex: 1, flexDirection: 'row', backgroundColor: t.background }}>
-      <NavRail tabs={tabs} shortcut={active === 'guide' || active === 'settings' ? active : undefined} />
+      <NavRail tabs={tabs} shortcut={active === 'guide' || active === 'settings' || active === 'download' ? active : undefined} />
       <View style={{ flex: 1 }}>{children}</View>
     </View>
   );

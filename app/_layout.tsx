@@ -49,6 +49,7 @@ function AuthGate() {
         <Stack.Screen name="terms" options={{ title: 'Terms and Conditions' }} />
         <Stack.Screen name="guide" options={{ title: 'Guide' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+        <Stack.Screen name="download" options={{ title: 'Download app' }} />
         <Stack.Screen name="profile/edit" options={{ title: 'Edit Profile' }} />
         <Stack.Screen name="profile/[uid]" options={{ title: 'Profile' }} />
         <Stack.Screen name="connections" options={{ title: 'My connections' }} />

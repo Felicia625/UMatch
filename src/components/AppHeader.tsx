@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { usePathname, useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WIDE_SCREEN } from '../constants/layout';
 import { useTheme } from '../constants/theme';
@@ -59,7 +59,7 @@ export function AppHeader({
   // On a wide screen Guide and Settings are in the side navigation, so the title bar does not repeat them, and those two
   // pages (reached from the navigation, not from another page) have no back button.
   const wide = useWindowDimensions().width >= WIDE_SCREEN;
-  const onRailPage = pathname === '/guide' || pathname === '/settings';
+  const onRailPage = pathname === '/guide' || pathname === '/settings' || pathname === '/download';
   const signedIn = isSignedIn(user) && !wide; // the Terms screen is also reachable signed out, without the help/settings buttons
 
   return (
@@ -79,13 +79,18 @@ export function AppHeader({
         </View>
         <View style={styles.actions}>
           {extra}
-          {/* Guide and Settings never link to each other, so they cannot pile up on the stack. */}
-          {signedIn && pathname !== '/guide' && pathname !== '/settings' && (
+          {/* Guide, Settings and Download app never link to each other, so they cannot pile up on the stack. */}
+          {signedIn && !onRailPage && Platform.OS === 'web' && (
+            <Pressable onPress={() => router.push('/download')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Download app">
+              <Ionicons name="download-outline" size={24} color="#FFFFFF" />
+            </Pressable>
+          )}
+          {signedIn && !onRailPage && (
             <Pressable onPress={() => router.push('/guide')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Guide">
               <Ionicons name="help-circle-outline" size={26} color="#FFFFFF" />
             </Pressable>
           )}
-          {signedIn && pathname !== '/guide' && pathname !== '/settings' && (
+          {signedIn && !onRailPage && (
             <Pressable onPress={() => router.push('/settings')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Settings">
               <Ionicons name="settings-outline" size={24} color="#FFFFFF" />
             </Pressable>

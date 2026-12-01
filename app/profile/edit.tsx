@@ -65,15 +65,19 @@ export default function EditProfile() {
     return () => setLeaveGuard(null);
   }, [dirty]);
 
-  useEffect(
-    () =>
-      navigation.addListener('beforeRemove', (e) => {
-        if (skipGuard.current || !dirty) return;
-        e.preventDefault();
-        setPendingLeave(e.data.action);
-      }),
-    [navigation, dirty],
-  );
+  // The navigator's own "about to leave" event (Android back button / gesture). Typed by hand because the router's
+  // navigation type does not list this event.
+  useEffect(() => {
+    type BeforeRemove = { preventDefault: () => void; data: { action: { type: string } } };
+    const nav = navigation as unknown as {
+      addListener: (type: 'beforeRemove', cb: (e: BeforeRemove) => void) => () => void;
+    };
+    return nav.addListener('beforeRemove', (e) => {
+      if (skipGuard.current || !dirty) return;
+      e.preventDefault();
+      setPendingLeave(e.data.action);
+    });
+  }, [navigation, dirty]);
 
   // Website: refreshing, closing the tab or typing another address leaves the app without going through the navigator,
   // so the browser's own "changes may not be saved" warning is used for those. The listener is registered once and

@@ -30,7 +30,7 @@ export const MAIN_TABS = [
  * Desktop navigation rail: logo, the main tabs, a divider, then Guide and Settings. Icons only; the name appears next
  * to the icon while the cursor is over it. `shortcut` marks Guide or Settings as the current page.
  */
-export function NavRail({ tabs, shortcut }: { tabs: RailTab[]; shortcut?: 'guide' | 'settings' }) {
+export function NavRail({ tabs, shortcut }: { tabs: RailTab[]; shortcut?: 'guide' | 'settings' | 'download' }) {
   const t = useTheme();
   const router = useRouter();
   const pathname = usePathname();
@@ -40,10 +40,10 @@ export function NavRail({ tabs, shortcut }: { tabs: RailTab[]; shortcut?: 'guide
   const hoverProps = (id: string) =>
     Platform.OS === 'web' ? ({ onHoverIn: () => setHover(id), onHoverOut: () => setHover((h) => (h === id ? null : h)) } as object) : {};
 
-  // Guide and Settings replace each other instead of piling up on the stack.
-  const openShortcut = (path: '/guide' | '/settings') => {
+  // Guide, Settings and Download app replace each other instead of piling up on the stack.
+  const openShortcut = (path: '/guide' | '/settings' | '/download') => {
     if (pathname === path) return;
-    if (pathname === '/guide' || pathname === '/settings') router.replace(path);
+    if (pathname === '/guide' || pathname === '/settings' || pathname === '/download') router.replace(path);
     else router.push(path);
   };
 
@@ -79,6 +79,9 @@ export function NavRail({ tabs, shortcut }: { tabs: RailTab[]; shortcut?: 'guide
 
       {item('guide', 'Guide', (c) => <Ionicons name="help-circle-outline" size={26} color={c} />, shortcut === 'guide', () => openShortcut('/guide'))}
       {item('settings', 'Settings', (c) => <Ionicons name="settings-outline" size={24} color={c} />, shortcut === 'settings', () => openShortcut('/settings'))}
+      {/* Only the website offers the app downloads. */}
+      {Platform.OS === 'web' &&
+        item('download', 'Download app', (c) => <Ionicons name="download-outline" size={24} color={c} />, shortcut === 'download', () => openShortcut('/download'))}
     </View>
   );
 }

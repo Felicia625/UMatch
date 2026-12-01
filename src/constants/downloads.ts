@@ -1,0 +1,35 @@
+/**
+ * What the website's "Download app" page shows for each platform. Fill in `url` once the file exists (an empty url shows
+ * a disabled "Coming soon" button), and `version` / `size` if you want them displayed.
+ *
+ * `url` can be a full link (GitHub Releases, the EAS build page, ...) or a path such as '/downloads/umatch.apk' when the
+ * file is placed in the project's `public/downloads/` folder.
+ */
+export interface DownloadInfo {
+  url: string;
+  version: string; // for example '1.0.0'; leave empty to hide
+  size: string; // for example '58 MB'; leave empty to hide
+  requirements: string[];
+}
+
+export const DOWNLOADS: { android: DownloadInfo; windows: DownloadInfo } = {
+  android: {
+    url: '',
+    version: '',
+    size: '',
+    requirements: [
+      'Android 7.0 or newer', // the minimum for apps built with Expo SDK 57
+      'An internet connection',
+      'When asked, allow your browser or file manager to install unknown apps (the APK does not come from Google Play)',
+    ],
+  },
+  windows: {
+    url: '',
+    version: '',
+    size: '',
+    requirements: [
+      'Windows 10 or newer, 64-bit', // check this against the Electron version used to build the .exe
+      'An internet connection',
+    ],
+  },
+};

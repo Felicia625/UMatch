@@ -157,7 +157,7 @@ export const UserSwipeDeck = forwardRef<SwipeDeckHandle, Props>(function UserSwi
 const styles = StyleSheet.create({
   container: { flex: 1 },
   card: { ...FILL },
-  wash: { ...StyleSheet.absoluteFillObject, borderRadius: 20 },
+  wash: { ...StyleSheet.absoluteFill, borderRadius: 20 },
   cue: {
     position: 'absolute',
     top: 24,
