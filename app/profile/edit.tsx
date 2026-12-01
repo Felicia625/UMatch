@@ -3,7 +3,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { useNavigation, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { setLeaveGuard } from '../../src/utils/leaveGuard';
-import { ActivityIndicator, Alert, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useDialog } from '../../src/components/AppDialog';
+import { ActivityIndicator, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, HEADER_EDGES, OptionPicker, Screen, TextField } from '../../src/components/ui';
 import { GENDERS, MAJORS, MIN_AGE, schoolYearOptions } from '../../src/constants/options';
 import { PersonPlaceholder } from '../../src/components/Avatar';
@@ -25,6 +26,7 @@ const majorOptions = MAJORS.map((m) => ({ value: m.code, label: m.label }));
 // Not ported yet: the on-device photo check. New photos are saved with photoVerified = false until verification is rebuilt.
 export default function EditProfile() {
   const t = useTheme();
+  const { dialog, ask, notify } = useDialog();
   const router = useRouter();
   const navigation = useNavigation();
   const { user } = useAuth();
@@ -119,7 +121,7 @@ export default function EditProfile() {
     if (!user) return;
     getUser(user.uid)
       .then((p) => {
-        if (!p) return Alert.alert('User data not found.');
+        if (!p) return notify('User data not found', undefined, 'alert-circle-outline');
         setLoaded(p);
         setUsername(p.username);
         setBio(p.bio);
@@ -129,15 +131,19 @@ export default function EditProfile() {
         setMajor(p.major ?? '');
         setPrefs(p.preference);
       })
-      .catch(() => Alert.alert('Failed to load profile'));
+      .catch(() => notify('Failed to load profile', 'Check your connection and try again.', 'alert-circle-outline'));
   }, [user]);
 
   function choosePhotoSource() {
-    Alert.alert('Choose Photo Source', undefined, [
-      { text: 'Gallery', onPress: openGallery },
-      { text: 'Camera', onPress: openCamera },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
+    ask({
+      title: 'Choose Photo Source',
+      icon: 'image-outline',
+      confirmLabel: 'Gallery',
+      onConfirm: openGallery,
+      secondaryLabel: 'Camera',
+      onSecondary: openCamera,
+      cancelLabel: 'Cancel',
+    });
   }
 
   async function openGallery() {
@@ -152,13 +158,13 @@ export default function EditProfile() {
   }
 
   function acceptPicked(asset: ImagePicker.ImagePickerAsset) {
-    if (!asset.base64) return Alert.alert('Could not read that photo', 'Please pick a different one.');
+    if (!asset.base64) return notify('Could not read that photo', 'Please pick a different one.', 'image-outline');
     setPhoto({ uri: asset.uri, base64: asset.base64 });
   }
 
   async function openCamera() {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) return Alert.alert('Camera permission required to take photos');
+    if (!perm.granted) return notify('Camera permission required', 'Allow camera access in your device settings to take a photo.', 'camera-outline');
     const res = await ImagePicker.launchCameraAsync({ allowsEditing: true, aspect: [1, 1], quality: 0.7, base64: true });
     if (!res.canceled) acceptPicked(res.assets[0]);
   }
@@ -166,9 +172,9 @@ export default function EditProfile() {
   async function onSave() {
     if (!user || !loaded) return;
     const age = ageFromBirthDate(birthDate);
-    if (age === null) return Alert.alert('Please enter your date of birth');
-    if (age < MIN_AGE) return Alert.alert(`Minimum age is ${MIN_AGE}`);
-    if (!username.trim()) return Alert.alert('Username is required');
+    if (age === null) return notify('Check your details', 'Please enter your date of birth.', 'alert-circle-outline');
+    if (age < MIN_AGE) return notify('Check your details', `Minimum age is ${MIN_AGE}.`, 'alert-circle-outline');
+    if (!username.trim()) return notify('Check your details', 'Username is required.', 'alert-circle-outline');
 
     setSaving(true);
     let photoUrl: string | undefined;
@@ -177,7 +183,7 @@ export default function EditProfile() {
         photoUrl = await uploadProfilePhoto(photo.base64);
       } catch (e) {
         setSaving(false);
-        return Alert.alert('Photo upload failed', friendlyAuthError(e));
+        return notify('Photo upload failed', friendlyAuthError(e), 'alert-circle-outline');
       }
     }
     try {
@@ -199,7 +205,7 @@ export default function EditProfile() {
       skipGuard.current = true;
       router.back();
     } catch (e) {
-      Alert.alert('Failed to update profile', friendlyAuthError(e));
+      notify('Failed to update profile', friendlyAuthError(e), 'alert-circle-outline');
     } finally {
       setSaving(false);
     }
@@ -263,6 +269,7 @@ export default function EditProfile() {
           </View>
         </View>
       </Modal>
+      {dialog}
     </Screen>
   );
 }

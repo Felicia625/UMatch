@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Alert } from 'react-native';
 import Login from '../../app/(auth)/login';
 import { login } from '../../src/services/auth';
 
@@ -23,16 +22,13 @@ async function fill(email: string, password: string) {
 }
 
 describe('Login screen', () => {
-  let alertSpy: jest.SpyInstance;
-  beforeEach(() => {
-    jest.clearAllMocks();
-    alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  });
+  beforeEach(() => jest.clearAllMocks());
 
   test('shows a message and does not call login when fields are empty', async () => {
     await render(<Login />);
     await fireEvent.press(screen.getByText('Log In'));
-    expect(alertSpy).toHaveBeenCalledWith('Please fill all fields');
+    expect(await screen.findByText('Missing details')).toBeTruthy();
+    expect(screen.getByText('Enter your email and password to log in.')).toBeTruthy();
     expect(mockLogin).not.toHaveBeenCalled();
   });
 
@@ -44,12 +40,13 @@ describe('Login screen', () => {
     await waitFor(() => expect(mockLogin).toHaveBeenCalledWith('felicia@student.umn.ac.id', 'secret123'));
   });
 
-  test('shows "Login failed" when the credentials are wrong', async () => {
+  test('shows the in-app "Login failed" dialog when the credentials are wrong', async () => {
     mockLogin.mockRejectedValue(new Error('Wrong email or password'));
     await render(<Login />);
     await fill('a@student.umn.ac.id', 'bad');
     await fireEvent.press(screen.getByText('Log In'));
-    await waitFor(() => expect(alertSpy).toHaveBeenCalledWith('Login failed', 'Wrong email or password'));
+    expect(await screen.findByText('Login failed')).toBeTruthy();
+    expect(screen.getByText('Wrong email or password')).toBeTruthy();
     expect(screen.queryByText('Resend verification email')).toBeNull();
   });
 
@@ -59,6 +56,14 @@ describe('Login screen', () => {
     await fill('a@student.umn.ac.id', 'secret123');
     await fireEvent.press(screen.getByText('Log In'));
     expect(await screen.findByText('Resend verification email')).toBeTruthy();
+    expect(screen.getByText('Verify your email')).toBeTruthy();
+  });
+
+  test('the dialog can be dismissed with OK', async () => {
+    await render(<Login />);
+    await fireEvent.press(screen.getByText('Log In'));
+    await fireEvent.press(await screen.findByText('OK'));
+    await waitFor(() => expect(screen.queryByText('Missing details')).toBeNull());
   });
 
   test('password can be shown and hidden with the eye button', async () => {

@@ -26,21 +26,28 @@ export function FormModal({
   fields: FormField[];
   submitLabel: string;
   destructive?: boolean;
-  onSubmit: (values: Record<string, string>) => Promise<void> | void;
+  /** Return a message to show it inside the card (the card stays open); return nothing when it worked. */
+  onSubmit: (values: Record<string, string>) => Promise<string | void> | string | void;
   onClose: () => void;
 }) {
   const t = useTheme();
   const [values, setValues] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!visible) setValues({});
+    if (!visible) {
+      setValues({});
+      setError('');
+    }
   }, [visible]);
 
   async function submit() {
     setBusy(true);
+    setError('');
     try {
-      await onSubmit(values);
+      const problem = await onSubmit(values);
+      if (problem) setError(problem);
     } finally {
       setBusy(false);
     }
@@ -61,10 +68,14 @@ export function FormModal({
                 placeholder={f.placeholder}
                 autoCapitalize="none"
                 value={values[f.key] ?? ''}
-                onChangeText={(v) => setValues((s) => ({ ...s, [f.key]: v }))}
+                onChangeText={(v) => {
+                  setValues((s) => ({ ...s, [f.key]: v }));
+                  setError('');
+                }}
               />
             );
           })}
+          {!!error && <Text style={{ color: t.danger, fontSize: 13, marginBottom: 10 }}>{error}</Text>}
           <Button compact title={submitLabel} variant={destructive ? 'danger' : 'primary'} loading={busy} onPress={submit} />
           <Button compact title="Cancel" variant="ghost" onPress={onClose} disabled={busy} />
         </View>

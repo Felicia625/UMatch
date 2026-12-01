@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { ReactNode, useCallback, useRef, useState } from 'react';
-import { Modal, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../constants/theme';
 import { Button } from './ui';
 
@@ -9,21 +9,25 @@ export type DialogOptions = {
   message?: string;
   icon?: keyof typeof Ionicons.glyphMap;
   confirmLabel?: string; // the main button; default "OK"
-  cancelLabel?: string; // when set, a second button is shown (a question); leave out for a plain notice
+  cancelLabel?: string; // when set, a cancel button is shown (a question); leave out for a plain notice
+  secondaryLabel?: string; // optional middle button for a third choice (e.g. Gallery / Camera / Cancel)
+  onSecondary?: () => void;
   destructive?: boolean; // red main button, for actions that remove something
-  onConfirm?: () => void;
+  onConfirm?: () => void; // for a plain notice (no cancelLabel) this also runs when the card is dismissed with the back button
 };
+
+type Choice = 'confirm' | 'secondary' | 'cancel';
 
 /**
  * The app's own replacement for Alert.alert: a rounded card on a dimmed background, in the same style as the other
  * dialogs (Discard changes, It's a match). Use it through useDialog().
  */
-function AppDialog({ visible, options, onClose }: { visible: boolean; options: DialogOptions | null; onClose: (confirmed: boolean) => void }) {
+function AppDialog({ visible, options, onClose }: { visible: boolean; options: DialogOptions | null; onClose: (choice: Choice) => void }) {
   const t = useTheme();
   const o = options;
   const destructive = !!o?.destructive;
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={() => onClose(false)}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={() => onClose('cancel')}>
       <View style={styles.backdrop}>
         <View style={[styles.dialog, { backgroundColor: t.surface }]}>
           {o?.icon && (
@@ -36,8 +40,9 @@ function AppDialog({ visible, options, onClose }: { visible: boolean; options: D
             <Text style={{ color: t.textSecondary, marginTop: 8, lineHeight: 21, textAlign: 'center' }}>{o.message}</Text>
           )}
           <View style={styles.buttons}>
-            <Button title={o?.confirmLabel ?? 'OK'} variant={destructive ? 'danger' : 'primary'} onPress={() => onClose(true)} />
-            {!!o?.cancelLabel && <Button title={o.cancelLabel} variant="ghost" onPress={() => onClose(false)} />}
+            <Button title={o?.confirmLabel ?? 'OK'} variant={destructive ? 'danger' : 'primary'} onPress={() => onClose('confirm')} />
+            {!!o?.secondaryLabel && <Button title={o.secondaryLabel} variant="outline" onPress={() => onClose('secondary')} />}
+            {!!o?.cancelLabel && <Button title={o.cancelLabel} variant="ghost" onPress={() => onClose('cancel')} />}
           </View>
         </View>
       </View>
@@ -61,10 +66,19 @@ export function useDialog(): {
     setVisible(true);
   }, []);
 
-  const close = useCallback((confirmed: boolean) => {
+  const close = useCallback((choice: Choice) => {
     setVisible(false); // the text stays while the card fades out
     const o = current.current;
-    if (confirmed) o?.onConfirm?.();
+    // A plain notice has only one way out, so dismissing it with the back button counts as pressing OK.
+    const run = choice === 'confirm' || (choice === 'cancel' && !o?.cancelLabel && !o?.secondaryLabel)
+      ? o?.onConfirm
+      : choice === 'secondary'
+        ? o?.onSecondary
+        : undefined;
+    if (!run) return;
+    // iOS cannot present a screen (photo picker, next dialog) while a Modal is still fading out.
+    if (Platform.OS === 'ios') setTimeout(run, 350);
+    else run();
   }, []);
 
   return {

@@ -4,7 +4,6 @@ import { rightClick } from '../utils/rightClick';
 import { Stack, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Alert,
   FlatList,
   KeyboardAvoidingView,
   Modal,
@@ -18,6 +17,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '../components/Avatar';
+import { useDialog } from './AppDialog';
 import { useTheme } from '../constants/theme';
 import { useAuth } from '../providers/AuthProvider';
 import { deleteMessage, editMessage, sendMessage, setPinned, subscribeToChat } from '../services/chat';
@@ -39,6 +39,7 @@ export function ChatView({ matchId, embedded = false, onClose }: { matchId: stri
   const insets = useSafeAreaInsets();
   const t = useTheme();
   const router = useRouter();
+  const { dialog, ask, notify } = useDialog();
   const { user } = useAuth();
   const myId = user?.uid ?? '';
   const leave = () => (embedded && onClose ? onClose() : router.back());
@@ -68,8 +69,8 @@ export function ChatView({ matchId, embedded = false, onClose }: { matchId: stri
         const [result, profile] = await Promise.all([canChat(myId, partnerId), getUser(partnerId)]);
         if (cancelled) return;
         if (!result.ok) {
-          Alert.alert(result.reason);
-          leave();
+          // Leave once the message is acknowledged; leaving at once would take the dialog away with the screen.
+          ask({ title: result.reason, icon: 'ban-outline', onConfirm: leave });
           return;
         }
         setPartner(profile);
@@ -77,8 +78,7 @@ export function ChatView({ matchId, embedded = false, onClose }: { matchId: stri
       } catch (e) {
         console.warn('Chat gate failed', e);
         if (!cancelled) {
-          Alert.alert('Could not open chat');
-          leave();
+          ask({ title: 'Could not open chat', message: 'Check your connection and try again.', icon: 'alert-circle-outline', onConfirm: leave });
         }
       }
     })();
@@ -113,7 +113,7 @@ export function ChatView({ matchId, embedded = false, onClose }: { matchId: stri
     setEditing(null);
     setReplyTo(null);
     const job = editTarget ? editMessage(matchId, editTarget.id, body) : sendMessage(matchId, myId, body, replyTarget ?? undefined);
-    job.catch(() => Alert.alert(editTarget ? 'Failed to edit message' : 'Failed to send message.'));
+    job.catch(() => notify(editTarget ? 'Failed to edit message' : 'Failed to send message', 'Check your connection and try again.', 'alert-circle-outline'));
   }
 
   function cancelComposer() {
@@ -123,21 +123,22 @@ export function ChatView({ matchId, embedded = false, onClose }: { matchId: stri
   }
 
   function confirmDelete(m: Message) {
-    Alert.alert('Delete message?', undefined, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () => deleteMessage(matchId, m.id).catch(() => Alert.alert('Failed to delete')),
-      },
-    ]);
+    ask({
+      title: 'Delete message?',
+      message: 'This removes the message for both of you.',
+      icon: 'trash-outline',
+      confirmLabel: 'Delete',
+      cancelLabel: 'Cancel',
+      destructive: true,
+      onConfirm: () => deleteMessage(matchId, m.id).catch(() => notify('Failed to delete', 'Check your connection and try again.', 'alert-circle-outline')),
+    });
   }
 
   const menuOptions = menuFor
     ? [
-        { label: 'Copy', run: () => Clipboard.setStringAsync(menuFor.text).catch(() => Alert.alert('Could not copy')) },
+        { label: 'Copy', run: () => Clipboard.setStringAsync(menuFor.text).catch(() => notify('Could not copy', undefined, 'alert-circle-outline')) },
         { label: 'Reply', run: () => { setEditing(null); setReplyTo(menuFor); } },
-        { label: menuFor.pinned ? 'Unpin' : 'Pin', run: () => setPinned(matchId, menuFor.id, !menuFor.pinned).catch(() => Alert.alert('Failed to update')) },
+        { label: menuFor.pinned ? 'Unpin' : 'Pin', run: () => setPinned(matchId, menuFor.id, !menuFor.pinned).catch(() => notify('Failed to update', 'Check your connection and try again.', 'alert-circle-outline')) },
         ...(menuFor.senderId === myId
           ? [
               { label: 'Edit', run: () => { setReplyTo(null); setEditing(menuFor); setText(menuFor.text); } },
@@ -215,6 +216,7 @@ export function ChatView({ matchId, embedded = false, onClose }: { matchId: stri
             placeholder={editing ? 'Editing message...' : 'Type a message...'}
             placeholderTextColor={t.textSecondary}
             multiline
+            maxLength={2000} // the same limit the Firestore rules enforce
             // Website / desktop: Enter sends, Shift+Enter adds a new line. Phones keep Enter as a new line.
             onKeyPress={
               Platform.OS === 'web'
@@ -249,7 +251,9 @@ export function ChatView({ matchId, embedded = false, onClose }: { matchId: stri
                 style={styles.menuRow}
                 onPress={() => {
                   setMenuFor(null);
-                  o.run();
+                  // iOS cannot open the next dialog while this menu is still fading out.
+                  if (Platform.OS === 'ios') setTimeout(o.run, 350);
+                  else o.run();
                 }}
               >
                 <Text style={{ color: o.danger ? t.danger : t.text, fontSize: 16 }}>{o.label}</Text>
@@ -261,6 +265,7 @@ export function ChatView({ matchId, embedded = false, onClose }: { matchId: stri
           </View>
         </Pressable>
       </Modal>
+      {dialog}
     </SafeAreaView>
   );
 }

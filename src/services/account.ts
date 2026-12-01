@@ -1,7 +1,5 @@
 import {
-  arrayRemove,
   collection,
-  deleteField,
   doc,
   DocumentReference,
   getDocs,
@@ -28,7 +26,7 @@ async function commit(ops: Op[]): Promise<void> {
  * Same clean-up as ProfileFragment.deleteAccount(), with two changes:
  *  - it asks for the password first and re-authenticates, so the final account deletion cannot fail halfway
  *    ("requires recent login") after the data is already gone;
- *  - it finds other people's references with array-contains queries instead of downloading whole collections.
+ *  - it only deletes the person's own data and their matches and chats.
  * When you build your own backend this belongs in one server-side function.
  */
 export async function deleteAccount(password: string): Promise<void> {
@@ -37,17 +35,11 @@ export async function deleteAccount(password: string): Promise<void> {
   await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
   const uid = user.uid;
 
-  const [likedBy, passedBy, blockedBy, matches] = await Promise.all([
-    getDocs(query(collection(db, 'swipes'), where('liked', 'array-contains', uid))),
-    getDocs(query(collection(db, 'swipes'), where('passed', 'array-contains', uid))),
-    getDocs(query(collection(db, 'blocks'), where('blockedUsers', 'array-contains', uid))),
-    getDocs(query(collection(db, 'matches'), where('users', 'array-contains', uid))),
-  ]);
+  // Other people's swipes / blocks lists are not touched any more (the rules only let a person write their own); an id
+  // that stays behind in them points at a profile that no longer exists and is skipped when profiles are loaded.
+  const matches = await getDocs(query(collection(db, 'matches'), where('users', 'array-contains', uid)));
 
   const ops: Op[] = [];
-  likedBy.docs.forEach((d) => ops.push((b) => b.update(d.ref, { liked: arrayRemove(uid), [`likeModes.${uid}`]: deleteField() })));
-  passedBy.docs.forEach((d) => ops.push((b) => b.update(d.ref, { passed: arrayRemove(uid) })));
-  blockedBy.docs.forEach((d) => ops.push((b) => b.update(d.ref, { blockedUsers: arrayRemove(uid) })));
 
   for (const match of matches.docs) {
     const chats = await getDocs(collection(match.ref, 'chats'));

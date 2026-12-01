@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useDialog } from '../../src/components/AppDialog';
 import { Button, PasswordField, Screen, TextField } from '../../src/components/ui';
 import { EMAIL_DOMAIN } from '../../src/constants/options';
 import { useTheme } from '../../src/constants/theme';
@@ -21,16 +22,20 @@ export default function Login() {
   const [needsVerification, setNeedsVerification] = useState(false);
   const [forgotOpen, setForgotOpen] = useState(false);
   const [resetEmail, setResetEmail] = useState('');
+  const [resetError, setResetError] = useState('');
+  const { dialog, notify } = useDialog();
 
   async function onLogin() {
-    if (!email.trim() || !password.trim()) return Alert.alert('Please fill all fields');
+    if (!email.trim() || !password.trim()) return notify('Missing details', 'Enter your email and password to log in.', 'alert-circle-outline');
     setLoading(true);
     try {
       await login(email.trim().toLowerCase(), password.trim());
       // AuthGate in app/_layout.tsx redirects to the tabs once the user is verified and signed in.
     } catch (e) {
-      setNeedsVerification(isAppError(e) && e.code === 'email-not-verified');
-      Alert.alert('Login failed', friendlyAuthError(e));
+      const unverified = isAppError(e) && e.code === 'email-not-verified';
+      setNeedsVerification(unverified);
+      if (unverified) notify('Verify your email', friendlyAuthError(e), 'mail-unread-outline');
+      else notify('Login failed', friendlyAuthError(e), 'lock-closed-outline');
     } finally {
       setLoading(false);
     }
@@ -39,20 +44,23 @@ export default function Login() {
   async function onResend() {
     try {
       await resendVerificationEmail(email.trim().toLowerCase(), password.trim());
-      Alert.alert('Verification email sent', 'Check your student inbox, then log in again.');
+      notify('Verification email sent', 'Check your student inbox, then log in again.', 'mail-outline');
     } catch (e) {
-      Alert.alert('Could not send email', friendlyAuthError(e));
+      notify('Could not send email', friendlyAuthError(e), 'alert-circle-outline');
     }
   }
 
   async function onReset() {
-    if (!resetEmail.trim()) return Alert.alert('Please enter your email');
+    // Errors here are shown inside the reset card: a second dialog on top of an open Modal does not show on iOS.
+    if (!resetEmail.trim()) return setResetError('Please enter your email.');
+    setResetError('');
     try {
       await requestPasswordReset(resetEmail.trim().toLowerCase());
       setForgotOpen(false);
-      Alert.alert('Check your inbox', 'If an account exists for that email, a reset link is on its way.');
+      // Wait for the reset card to finish closing before opening the next dialog (iOS shows one Modal at a time).
+      setTimeout(() => notify('Check your inbox', 'If an account exists for that email, a reset link is on its way.', 'mail-outline'), 350);
     } catch (e) {
-      Alert.alert('Failed to send reset email', friendlyAuthError(e));
+      setResetError(friendlyAuthError(e));
     }
   }
 
@@ -65,7 +73,7 @@ export default function Login() {
       <TextField placeholder={`yourname${EMAIL_DOMAIN}`} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
       <PasswordField placeholder="Password" value={password} onChangeText={setPassword} />
 
-      <Pressable onPress={() => { setResetEmail(email); setForgotOpen(true); }}>
+      <Pressable onPress={() => { setResetEmail(email); setResetError(''); setForgotOpen(true); }}>
         <Text style={[styles.link, { color: t.primary }]}>Forgot Password?</Text>
       </Pressable>
 
@@ -81,11 +89,13 @@ export default function Login() {
             <Text style={[styles.dialogTitle, { color: t.text }]}>Reset Password</Text>
             <Text style={{ color: t.textSecondary, marginBottom: 12 }}>Enter your email to receive a reset link.</Text>
             <TextField placeholder="UMN Student Email" value={resetEmail} onChangeText={setResetEmail} autoCapitalize="none" keyboardType="email-address" />
+            {!!resetError && <Text style={{ color: t.danger, marginBottom: 8 }}>{resetError}</Text>}
             <Button title="Send reset link" onPress={onReset} />
             <Button title="Cancel" variant="ghost" onPress={() => setForgotOpen(false)} />
           </View>
         </View>
       </Modal>
+      {dialog}
     </Screen>
   );
 }

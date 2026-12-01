@@ -1,6 +1,6 @@
 const fs = require('fs');
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
-const { doc, getDoc, setDoc, updateDoc, deleteDoc, arrayRemove } = require('firebase/firestore');
+const { doc, getDoc, setDoc, updateDoc, deleteDoc, arrayRemove, arrayUnion } = require('firebase/firestore');
 
 let env;
 beforeAll(async () => {
@@ -44,8 +44,18 @@ describe('users', () => {
 describe('swipes, blocks, favorites', () => {
   test('non-UMN account cannot read swipes', () => assertFails(getDoc(doc(fake(), 'swipes/alice'))));
   test('verified user can read swipes (needed for mutual-like check)', () => assertSucceeds(getDoc(doc(umn('bob'), 'swipes/alice'))));
-  test('account deletion can remove my uid from another user\'s liked list', () =>
-    assertSucceeds(updateDoc(doc(umn('alice'), 'swipes/bob'), { liked: arrayRemove('alice') })));
+  test('owner can write own swipes', () => assertSucceeds(setDoc(doc(umn('carol'), 'swipes/carol'), { liked: ['alice'], passed: [] }, { merge: true })));
+  test("cannot add yourself to someone else's liked list (forged like)", () =>
+    assertFails(updateDoc(doc(umn('carol'), 'swipes/alice'), { liked: arrayUnion('carol') })));
+  test("cannot write someone else's swipes at all, not even to remove your own id", () =>
+    assertFails(updateDoc(doc(umn('alice'), 'swipes/bob'), { liked: arrayRemove('alice') })));
+  test("cannot delete someone else's swipes document", () => assertFails(deleteDoc(doc(umn('carol'), 'swipes/alice'))));
+  test('owner can write own blocks', () => assertSucceeds(setDoc(doc(umn('alice'), 'blocks/alice'), { blockedUsers: ['carol'] })));
+  test("cannot remove yourself from someone else's block list", async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'blocks/alice'), { blockedUsers: ['carol'] }));
+    await assertFails(setDoc(doc(umn('carol'), 'blocks/alice'), { blockedUsers: [] }));
+  });
+  test("cannot block people in someone else's name", () => assertFails(setDoc(doc(umn('carol'), 'blocks/alice'), { blockedUsers: ['bob'] })));
   test('non-UMN account cannot write blocks', () => assertFails(setDoc(doc(fake(), 'blocks/alice'), { blockedUsers: ['x'] })));
   test("another user cannot read someone's favorites", () => assertFails(getDoc(doc(umn('bob'), 'favorites/alice'))));
   test('owner can read own favorites', () => assertSucceeds(getDoc(doc(umn('alice'), 'favorites/alice'))));
@@ -81,6 +91,22 @@ describe('matches', () => {
     assertSucceeds(setDoc(doc(umn('erin'), 'matches/dave_erin'), { users: ['dave', 'erin'], lastMessage: '' })));
   test('member cannot change the users array', () =>
     assertFails(updateDoc(doc(umn('alice'), 'matches/alice_bob'), { users: ['alice', 'carol'] })));
+  test('cannot force a match by forging the other person\'s like', async () => {
+    await assertFails(updateDoc(doc(umn('carol'), 'swipes/alice'), { liked: arrayUnion('carol') }));
+    await assertFails(setDoc(doc(umn('carol'), 'matches/alice_carol'), { users: ['alice', 'carol'], lastMessage: '' }));
+  });
+  test('a match must use the pair id (sorted ids)', () =>
+    assertFails(setDoc(doc(umn('erin'), 'matches/erin_dave'), { users: ['dave', 'erin'], lastMessage: '' })));
+  test('a match needs two different people', () =>
+    assertFails(setDoc(doc(umn('dave'), 'matches/dave_dave'), { users: ['dave', 'dave'], lastMessage: '' })));
+  test('cannot create a match when either person has blocked the other', async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'blocks/dave'), { blockedUsers: ['erin'] }));
+    await assertFails(setDoc(doc(umn('erin'), 'matches/dave_erin'), { users: ['dave', 'erin'], lastMessage: '' }));
+  });
+  test('member can update the preview and the mode', () =>
+    assertSucceeds(updateDoc(doc(umn('alice'), 'matches/alice_bob'), { lastMessage: 'yo', lastSenderId: 'alice', friend: true })));
+  test('member cannot add other fields to a match', () =>
+    assertFails(updateDoc(doc(umn('alice'), 'matches/alice_bob'), { admin: true })));
 });
 
 describe('chats', () => {
@@ -93,4 +119,20 @@ describe('chats', () => {
   test("partner cannot edit the other person's message", () => assertFails(updateDoc(chat(umn('bob')), { text: 'tampered' })));
   test('partner can pin a message', () => assertSucceeds(updateDoc(chat(umn('bob')), { pinned: true })));
   test('member can delete (account deletion)', () => assertSucceeds(deleteDoc(chat(umn('bob')))));
+  test('a message can be 2000 characters but not more', async () => {
+    await assertSucceeds(setDoc(chat(umn('bob'), 'ok'), { senderId: 'bob', text: 'a'.repeat(2000) }));
+    await assertFails(setDoc(chat(umn('bob'), 'long'), { senderId: 'bob', text: 'a'.repeat(2001) }));
+  });
+  test('text must be a string', () => assertFails(setDoc(chat(umn('bob'), 'm3'), { senderId: 'bob', text: 123 })));
+  test('sender cannot change who sent a message', () => assertFails(updateDoc(chat(umn('alice')), { senderId: 'bob' })));
+  test('sender cannot add other fields while editing', () => assertFails(updateDoc(chat(umn('alice')), { text: 'x', reaction: 'y' })));
+  test('edited text is limited too', () => assertFails(updateDoc(chat(umn('alice')), { text: 'a'.repeat(2001), edited: true })));
+  test('nobody can send when the other person has blocked them', async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'blocks/bob'), { blockedUsers: ['alice'] }));
+    await assertFails(setDoc(chat(umn('alice'), 'm4'), { senderId: 'alice', text: 'hi' }));
+  });
+  test('the person who blocked cannot send either, until they unblock', async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'blocks/bob'), { blockedUsers: ['alice'] }));
+    await assertFails(setDoc(chat(umn('bob'), 'm5'), { senderId: 'bob', text: 'hi' }));
+  });
 });

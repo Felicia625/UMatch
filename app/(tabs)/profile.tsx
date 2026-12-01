@@ -3,8 +3,9 @@ import { CONTENT_MAX_WIDTH } from '../../src/constants/layout';
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { PersonPlaceholder } from '../../src/components/Avatar';
+import { useDialog } from '../../src/components/AppDialog';
 import { FormModal } from '../../src/components/FormModal';
 import { FriendModeSwitch } from '../../src/components/FriendModeSwitch';
 import { GENDERS, MAJORS } from '../../src/constants/options';
@@ -31,6 +32,7 @@ export default function Profile() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [pwOpen, setPwOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const { dialog, notify } = useDialog();
 
   // Reload whenever the tab is focused so edits show up straight away (ProfileFragment.onResume).
   useFocusEffect(
@@ -39,44 +41,36 @@ export default function Profile() {
       let active = true;
       getUser(user.uid)
         .then((p) => active && setProfile(p))
-        .catch(() => active && Alert.alert('Failed to load profile'));
+        .catch(() => active && notify('Failed to load profile', 'Check your connection and try again.', 'alert-circle-outline'));
       return () => {
         active = false;
       };
     }, [user]),
   );
 
-  async function onChangePassword(v: Record<string, string>) {
+  // The form cards show a returned message inside themselves (a second dialog on top of an open Modal does not show on iOS).
+  async function onChangePassword(v: Record<string, string>): Promise<string | void> {
     const { oldPw = '', newPw = '', confirmPw = '' } = v;
-    if (newPw !== confirmPw) return Alert.alert("Passwords don't match");
-    if (newPw.length < 6) return Alert.alert('Password must be at least 6 characters');
+    if (newPw !== confirmPw) return "Passwords don't match.";
+    if (newPw.length < 6) return 'Password must be at least 6 characters.';
     try {
       await changePassword(oldPw, newPw);
       setPwOpen(false);
-      Alert.alert('Password changed successfully');
+      setTimeout(() => notify('Password changed', 'Your password has been updated.', 'checkmark-circle-outline'), 350);
     } catch (e) {
       const code = (e as { code?: string }).code;
-      Alert.alert(
-        code === 'auth/invalid-credential' || code === 'auth/wrong-password'
-          ? 'Old password is incorrect'
-          : friendlyAuthError(e),
-      );
+      return code === 'auth/invalid-credential' || code === 'auth/wrong-password' ? 'Old password is incorrect.' : friendlyAuthError(e);
     }
   }
 
-  async function onDelete(v: Record<string, string>) {
-    if (!v.password) return Alert.alert('Enter your password to confirm');
+  async function onDelete(v: Record<string, string>): Promise<string | void> {
+    if (!v.password) return 'Enter your password to confirm.';
     try {
       await deleteAccount(v.password);
       // The auth state change takes the user back to onboarding.
     } catch (e) {
       const code = (e as { code?: string }).code;
-      Alert.alert(
-        'Could not delete account',
-        code === 'auth/invalid-credential' || code === 'auth/wrong-password'
-          ? 'Password is incorrect.'
-          : friendlyAuthError(e),
-      );
+      return code === 'auth/invalid-credential' || code === 'auth/wrong-password' ? 'Password is incorrect.' : friendlyAuthError(e);
     }
   }
 
@@ -86,7 +80,7 @@ export default function Profile() {
     setProfile({ ...profile, friendFirst: value });
     updateUser(user.uid, { friendFirst: value }).catch(() => {
       setProfile((p) => (p ? { ...p, friendFirst: !value } : p));
-      Alert.alert("Couldn't change the mode", 'Check your connection and try again.');
+      notify("Couldn't change the mode", 'Check your connection and try again.', 'alert-circle-outline');
     });
   }
 
@@ -160,7 +154,7 @@ export default function Profile() {
             icon="log-out-outline"
             color="#E0E0E0"
             textColor={RED}
-            onPress={() => logout().catch((e) => Alert.alert('Error', friendlyAuthError(e)))}
+            onPress={() => logout().catch((e) => notify('Could not log out', friendlyAuthError(e), 'alert-circle-outline'))}
           />
           <PillButton label="DELETE ACCOUNT" icon="trash" color={RED} textColor={RED} outline onPress={() => setDeleteOpen(true)} />
         </View>
@@ -188,6 +182,7 @@ export default function Profile() {
         onSubmit={onDelete}
         onClose={() => setDeleteOpen(false)}
       />
+      {dialog}
     </View>
   );
 }

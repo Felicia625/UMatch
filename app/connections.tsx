@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Switch, Text, View } from 'react-native';
+import { useDialog } from '../src/components/AppDialog';
 import { ConnectionGraph } from '../src/components/ConnectionGraph';
 import { HEADER_EDGES, Screen } from '../src/components/ui';
 import { useTheme } from '../src/constants/theme';
@@ -9,6 +10,7 @@ import { getMyConnectionsVisible, setConnectionsVisible, syncMyConnections } fro
 // "My connections": my own graph, and the switch that lets other people see it. Hidden by default.
 export default function MyConnections() {
   const t = useTheme();
+  const { dialog, notify } = useDialog();
   const { user } = useAuth();
   const [visible, setVisible] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -29,7 +31,7 @@ export default function MyConnections() {
       setReload((n) => n + 1);
     } catch (e) {
       console.warn('Could not change connection visibility', e);
-      Alert.alert("Couldn't change this setting", 'Check your connection and try again.');
+      notify("Couldn't change this setting", 'Check your connection and try again.', 'alert-circle-outline');
     } finally {
       setBusy(false);
     }
@@ -55,6 +57,7 @@ export default function MyConnections() {
       </View>
 
       {user && <ConnectionGraph viewerId={user.uid} centerId={user.uid} reloadKey={reload} />}
+      {dialog}
     </Screen>
   );
 }

@@ -18,6 +18,20 @@ service cloud.firestore {
     function isMember(matchId) {
       return request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.users;
     }
+    function blocksOf(uid) {
+      return exists(/databases/$(database)/documents/blocks/$(uid))
+        ? get(/databases/$(database)/documents/blocks/$(uid)).data.get('blockedUsers', [])
+        : [];
+    }
+    // Nobody can start or continue a conversation when either person has blocked the other.
+    function eitherBlocked(a, b) { return b in blocksOf(a) || a in blocksOf(b); }
+    // The only id a match between two people may have: their two ids, sorted and joined (one match per pair).
+    function pairId(users) {
+      return users[0] < users[1] ? users[0] + '_' + users[1] : users[1] + '_' + users[0];
+    }
+    function chatPartner(matchId) {
+      return otherUid(get(/databases/$(database)/documents/matches/$(matchId)).data.users);
+    }
 
     match /users/{uid} {
       allow read: if umnVerified();
@@ -30,10 +44,12 @@ service cloud.firestore {
       allow delete: if signedIn() && request.auth.uid == uid;
     }
 
-    // Writes to other people's swipes/blocks stay open for verified users because deleting an account removes the
-    // deleted uid from other users' lists (src/services/account.ts). Closing this needs a backend (Cloud Function).
-    match /swipes/{uid} { allow read, write: if umnVerified(); }
-    match /blocks/{uid} { allow read, write: if umnVerified(); }
+    // Everyone can read (the mutual-like check and "who liked me" need other people's documents), but a person can only
+    // WRITE their own. Otherwise anyone could add themselves to someone else's `liked` list and force a match, or remove
+    // themselves from someone's block list. Deleting an account therefore no longer cleans other people's lists: a stale
+    // id of a deleted account is harmless because its profile no longer exists (getUsersByIds skips it).
+    match /swipes/{uid} { allow read: if umnVerified(); allow write: if umnVerified() && request.auth.uid == uid; }
+    match /blocks/{uid} { allow read: if umnVerified(); allow write: if umnVerified() && request.auth.uid == uid; }
 
     // The connections graph: each person publishes their own list of matches here, and only when they chose to show it
     // (visible = true). `friends` is the part of the list formed in Friend first mode (line colour). When hidden, both lists must be empty, so there is nothing for others to read.
@@ -57,22 +73,37 @@ service cloud.firestore {
 
     match /matches/{matchId} {
       allow read: if umnVerified() && (resource == null || request.auth.uid in resource.data.users);
-      // A match can only be created when both users have liked each other.
+      // A match can only be created when both users have liked each other (their own swipes documents, which only
+      // they can write), under the pair's one id, and when nobody has blocked anybody.
       allow create: if umnVerified()
                     && request.resource.data.users.size() == 2
+                    && request.resource.data.users[0] != request.resource.data.users[1]
+                    && matchId == pairId(request.resource.data.users)
                     && request.auth.uid in request.resource.data.users
                     && otherUid(request.resource.data.users) in likedOf(request.auth.uid)
-                    && request.auth.uid in likedOf(otherUid(request.resource.data.users));
+                    && request.auth.uid in likedOf(otherUid(request.resource.data.users))
+                    && !eitherBlocked(request.auth.uid, otherUid(request.resource.data.users));
+      // Members can only change the preview, the sender of the last message, the time, and the mode of the match.
       allow update: if umnVerified() && request.auth.uid in resource.data.users
-                    && request.resource.data.users == resource.data.users;
+                    && request.resource.data.users == resource.data.users
+                    && request.resource.data.diff(resource.data).affectedKeys()
+                         .hasOnly(['lastMessage', 'lastSenderId', 'timestamp', 'friend', 'modeHistory']);
       allow delete: if umnVerified() && request.auth.uid in resource.data.users;
 
       match /chats/{chatId} {
         allow read: if umnVerified() && isMember(matchId);
-        allow create: if umnVerified() && isMember(matchId) && request.resource.data.senderId == request.auth.uid;
-        // Only the sender can edit the text; either member can pin.
+        allow create: if umnVerified() && isMember(matchId)
+                      && request.resource.data.senderId == request.auth.uid
+                      && request.resource.data.text is string
+                      && request.resource.data.text.size() <= 2000
+                      && !eitherBlocked(request.auth.uid, chatPartner(matchId));
+        // Only the sender can edit the text (and nothing else, so not who sent it); either member can pin.
         allow update: if umnVerified() && isMember(matchId)
-                      && (resource.data.senderId == request.auth.uid
+                      && ((resource.data.senderId == request.auth.uid
+                           && request.resource.data.senderId == resource.data.senderId
+                           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'edited'])
+                           && request.resource.data.text is string
+                           && request.resource.data.text.size() <= 2000)
                           || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pinned']));
         // Members can delete (deleting an account removes the whole conversation).
         allow delete: if umnVerified() && isMember(matchId);

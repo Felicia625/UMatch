@@ -2,7 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useDialog } from '../../src/components/AppDialog';
 import { FilterModal } from '../../src/components/FilterModal';
 import { MatchModal } from '../../src/components/MatchModal';
 import { TutorialModal } from '../../src/components/TutorialModal';
@@ -37,6 +38,7 @@ function describeCriteria(p: Preferences, friendMode: boolean): string[] {
 
 export default function Home() {
   const t = useTheme();
+  const { dialog, notify } = useDialog();
   const router = useRouter();
   const { user } = useAuth();
   const deck = useRef<SwipeDeckHandle>(null);
@@ -115,7 +117,8 @@ export default function Home() {
       await updateUser(user.uid, { preference: next });
     } catch (e) {
       console.warn('Saving preferences failed', e);
-      Alert.alert("Couldn't save your preferences", 'Check your connection and try again.');
+      // The filter card is still closing: wait for it before opening the dialog (iOS shows one Modal at a time).
+      setTimeout(() => notify("Couldn't save your preferences", 'Check your connection and try again.', 'alert-circle-outline'), 350);
       return;
     }
     load();
@@ -147,7 +150,7 @@ export default function Home() {
       if (result.matchId) setMatch({ user: target, matchId: result.matchId });
     } catch (e) {
       console.warn('Swipe failed', e);
-      Alert.alert("Couldn't save your swipe", 'Check your connection and try again.');
+      notify("Couldn't save your swipe", 'Check your connection and try again.', 'alert-circle-outline');
     }
   }
 
@@ -234,6 +237,7 @@ export default function Home() {
         onApply={applyPreferences}
       />
       <TutorialModal visible={tutorialOpen} onClose={closeTutorial} />
+      {dialog}
       <MatchModal
         user={match?.user ?? null}
         friend={friendMode}

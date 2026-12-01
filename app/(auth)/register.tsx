@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useDialog } from '../../src/components/AppDialog';
 import { Button, OptionPicker, PasswordField, Screen, TextField } from '../../src/components/ui';
 import { GENDERS, MAJORS, schoolYearOptions } from '../../src/constants/options';
 import { BirthDateField } from '../../src/components/BirthDateField';
@@ -21,6 +22,7 @@ export default function Register() {
   const [form, setForm] = useState(emptyForm);
   const [accepted, setAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const { dialog, ask, notify } = useDialog();
   const set = (key: Exclude<keyof RegistrationForm, 'friendFirst'>) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
 
   // There is no Full Name field: the name is set from the email (felicia.sabatini@... -> "Felicia Sabatini") and cannot
@@ -29,15 +31,18 @@ export default function Register() {
 
   async function onSignUp() {
     const result = validateRegistration(form, accepted);
-    if ('error' in result) return Alert.alert('Check your details', result.error);
+    if ('error' in result) return notify('Check your details', result.error, 'alert-circle-outline');
     setLoading(true);
     try {
       await register(result.input);
-      Alert.alert('Account created', 'Please verify your email before logging in.', [
-        { text: 'OK', onPress: () => router.replace('/login') },
-      ]);
+      ask({
+        title: 'Account created',
+        message: 'Please verify your email before logging in.',
+        icon: 'checkmark-circle-outline',
+        onConfirm: () => router.replace('/login'),
+      });
     } catch (e) {
-      Alert.alert('Registration failed', friendlyAuthError(e));
+      notify('Registration failed', friendlyAuthError(e), 'alert-circle-outline');
     } finally {
       setLoading(false);
     }
@@ -92,6 +97,7 @@ export default function Register() {
       </View>
 
       <Button title="Sign Up" onPress={onSignUp} loading={loading} />
+      {dialog}
     </Screen>
   );
 }

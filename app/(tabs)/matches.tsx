@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useDialog } from '../../src/components/AppDialog';
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Avatar } from '../../src/components/Avatar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChatView, PANEL_HEADER_HEIGHT } from '../../src/components/ChatView';
@@ -33,6 +34,7 @@ const isFriendMatch = (r: MatchRow) => r.match.friend ?? r.partner.friendFirst =
 // Port of MatchListFragment: tabs, search, favourites filter, block / unblock, pull to refresh.
 export default function Matches() {
   const t = useTheme();
+  const { dialog, ask, notify } = useDialog();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
@@ -95,9 +97,9 @@ export default function Matches() {
   }, [rows, modeFilter]);
 
   function open(r: MatchRow) {
-    if (r.status === 'blocked') return Alert.alert('You have blocked this user');
-    if (r.blockedByPartner) return Alert.alert('You cannot chat with this user');
-    if (r.status === 'inactive') return Alert.alert('Match no longer valid');
+    if (r.status === 'blocked') return notify('You have blocked this user', undefined, 'ban-outline');
+    if (r.blockedByPartner) return notify('You cannot chat with this user', undefined, 'ban-outline');
+    if (r.status === 'inactive') return notify('Match no longer valid', undefined, 'heart-dislike-outline');
     if (wide) setSelectedId(r.match.id);
     else router.push(`/chat/${r.match.id}`);
   }
@@ -108,7 +110,7 @@ export default function Matches() {
       await (r.favorite ? removeFavorite(myId, r.partner.uid) : addFavorite(myId, r.partner.uid));
       refreshMeta();
     } catch {
-      Alert.alert('Failed to update favorites');
+      notify('Failed to update favorites', 'Check your connection and try again.', 'alert-circle-outline');
     }
   }
 
@@ -116,21 +118,21 @@ export default function Matches() {
     if (!myId) return;
     const blocked = r.status === 'blocked';
     const action = blocked ? 'Unblock' : 'Block';
-    Alert.alert(`${action} ${r.partner.username}?`, undefined, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: action,
-        style: blocked ? 'default' : 'destructive',
-        onPress: async () => {
-          try {
-            await (blocked ? unblockUser(myId, r.partner.uid) : blockUser(myId, r.partner.uid));
-            refreshMeta();
-          } catch {
-            Alert.alert(`Failed to ${action.toLowerCase()} user`);
-          }
-        },
+    ask({
+      title: `${action} ${r.partner.username}?`,
+      icon: 'ban-outline',
+      confirmLabel: action,
+      cancelLabel: 'Cancel',
+      destructive: !blocked,
+      onConfirm: async () => {
+        try {
+          await (blocked ? unblockUser(myId, r.partner.uid) : blockUser(myId, r.partner.uid));
+          refreshMeta();
+        } catch {
+          notify(`Failed to ${action.toLowerCase()} user`, 'Check your connection and try again.', 'alert-circle-outline');
+        }
       },
-    ]);
+    });
   }
 
   async function onRefresh() {
@@ -240,6 +242,7 @@ export default function Matches() {
           )}
         />
       )}
+      {dialog}
     </View>
   );
 

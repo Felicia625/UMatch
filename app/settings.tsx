@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { useDialog } from '../src/components/AppDialog';
 import { HEADER_EDGES, Screen } from '../src/components/ui';
 import { useTheme, useThemeSettings } from '../src/constants/theme';
 import { ensurePermission, getNotificationsEnabled, setNotificationsEnabled } from '../src/services/notifications';
@@ -9,6 +10,7 @@ import { getAiStartersEnabled, setAiStartersEnabled } from '../src/services/star
 // Port of SettingsFragment: dark mode switch (remembered) and a link to the Terms.
 export default function Settings() {
   const t = useTheme();
+  const { dialog, ask } = useDialog();
   const router = useRouter();
   const { darkMode, setDarkMode } = useThemeSettings();
   const [notifications, setNotifications] = useState(true);
@@ -21,10 +23,14 @@ export default function Settings() {
 
   async function onToggleNotifications(value: boolean) {
     if (value && !(await ensurePermission())) {
-      Alert.alert('Notifications are blocked', 'Allow notifications for this app in your phone settings.', [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Open settings', onPress: () => Linking.openSettings() },
-      ]);
+      ask({
+        title: 'Notifications are blocked',
+        message: 'Allow notifications for this app in your phone settings.',
+        icon: 'notifications-off-outline',
+        confirmLabel: 'Open settings',
+        cancelLabel: 'Cancel',
+        onConfirm: () => Linking.openSettings(),
+      });
       return;
     }
     setNotifications(value);
@@ -83,6 +89,7 @@ export default function Settings() {
         <Text style={{ color: t.text, fontSize: 16 }}>Terms and Conditions</Text>
         <Text style={{ color: t.textSecondary, fontSize: 20 }}>›</Text>
       </Pressable>
+      {dialog}
     </Screen>
   );
 }
