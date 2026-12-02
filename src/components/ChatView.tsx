@@ -26,7 +26,7 @@ import { setActiveChat } from '../services/notifications';
 import { StarterChips } from '../components/StarterChips';
 import { getUser } from '../services/users';
 import { Message, UserProfile } from '../types';
-import { formatTime } from '../utils/dates';
+import { dayKey, formatDayLabel, formatTime } from '../utils/dates';
 
 /**
  * Port of ChatFragment + ChatAdapter: real-time messages, reply, edit, delete, pin.
@@ -188,7 +188,18 @@ export function ChatView({ matchId, embedded = false, onClose }: { matchId: stri
           inverted
           keyExtractor={(m) => m.id}
           contentContainerStyle={{ padding: 12 }}
-          renderItem={({ item }) => <Bubble message={item} mine={item.senderId === myId} onLongPress={() => setMenuFor(item)} />}
+          renderItem={({ item, index }) => {
+            // The list is inverted (newest first), so the next item is the previous message. The first message of a day gets
+            // a day heading above it.
+            const older = regular[index + 1];
+            const firstOfDay = !older || dayKey(older.timestamp) !== dayKey(item.timestamp);
+            return (
+              <>
+                {firstOfDay && <DaySeparator label={formatDayLabel(item.timestamp)} />}
+                <Bubble message={item} mine={item.senderId === myId} onLongPress={() => setMenuFor(item)} />
+              </>
+            );
+          }}
         />
 
         {messagesLoaded && messages.length === 0 && allowed && partner && myId ? (
@@ -270,6 +281,17 @@ export function ChatView({ matchId, embedded = false, onClose }: { matchId: stri
   );
 }
 
+function DaySeparator({ label }: { label: string }) {
+  const t = useTheme();
+  return (
+    <View style={styles.dayRow} accessibilityRole="header">
+      <View style={[styles.dayPill, { backgroundColor: t.surfaceVariant }]}>
+        <Text style={{ color: t.textSecondary, fontSize: 12, fontWeight: '600' }}>{label}</Text>
+      </View>
+    </View>
+  );
+}
+
 function Bubble({ message, mine, onLongPress }: { message: Message; mine: boolean; onLongPress: () => void }) {
   const t = useTheme();
   const textColor = mine ? t.onPrimary : t.text;
@@ -303,6 +325,8 @@ const styles = StyleSheet.create({
   panelHeader: { paddingHorizontal: 16, justifyContent: 'center' },
   headerPartner: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   pinnedBar: { maxHeight: 110, paddingHorizontal: 16, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth },
+  dayRow: { alignItems: 'center', marginVertical: 10 },
+  dayPill: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999 },
   bubble: { maxWidth: '80%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 8 },
   quote: { borderLeftWidth: 3, paddingLeft: 8, marginBottom: 6 },
   composerNote: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth },

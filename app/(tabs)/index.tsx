@@ -25,14 +25,21 @@ const modeKey = (p: UserProfile) => `${p.friendFirst}|${JSON.stringify(p.prefere
 
 const DEFAULT_PREFERENCES: Preferences = { gender: 'F', yearPreferences: 'All', majorPreferences: [] };
 
+// One chip in the "nothing matches" card. With several majors the chip shows the first one and a count, and `all` holds the
+// full list, which opens when the chip is tapped (a long list would otherwise run out of the card).
+type Criterion = { label: string; all?: string[] };
+
 // Plain-language summary of who the deck is looking for, shown when nothing matches.
-function describeCriteria(p: Preferences, friendMode: boolean): string[] {
+function describeCriteria(p: Preferences, friendMode: boolean): Criterion[] {
+  const majors = p.majorPreferences.map((c) => MAJORS.find((m) => m.code === c)?.label ?? c);
   return [
-    friendMode ? 'Friends, any gender' : GENDERS.find((g) => g.code === p.gender)?.label ?? '',
-    p.yearPreferences === 'All' ? 'any batch' : yearPreferenceLabel(p.yearPreferences).toLowerCase(),
-    p.majorPreferences.length
-      ? p.majorPreferences.map((c) => MAJORS.find((m) => m.code === c)?.label ?? c).join(', ')
-      : 'any major',
+    { label: friendMode ? 'Friends, any gender' : GENDERS.find((g) => g.code === p.gender)?.label ?? '' },
+    { label: p.yearPreferences === 'All' ? 'any batch' : yearPreferenceLabel(p.yearPreferences).toLowerCase() },
+    majors.length === 0
+      ? { label: 'any major' }
+      : majors.length === 1
+        ? { label: majors[0] }
+        : { label: `${majors[0]} +${majors.length - 1}`, all: majors },
   ];
 }
 
@@ -171,11 +178,32 @@ export default function Home() {
         </Text>
         {prefs && (
           <View style={styles.chips}>
-            {describeCriteria(prefs, friendMode).map((c) => (
-              <View key={c} style={[styles.chip, { backgroundColor: t.surfaceVariant }]}>
-                <Text style={{ color: t.primary, fontSize: 13, fontWeight: '600' }}>{c}</Text>
-              </View>
-            ))}
+            {describeCriteria(prefs, friendMode).map((c) => {
+              const all = c.all;
+              const chip = (
+                <View style={[styles.chip, { backgroundColor: t.surfaceVariant }]}>
+                  <Text numberOfLines={1} style={{ color: t.primary, fontSize: 13, fontWeight: '600', flexShrink: 1 }}>
+                    {c.label}
+                  </Text>
+                  {all && <Ionicons name="ellipsis-horizontal" size={14} color={t.primary} />}
+                </View>
+              );
+              return all ? (
+                <Pressable
+                  key={c.label}
+                  onPress={() => notify('Majors you are looking for', all.map((m) => `\u2022 ${m}`).join('\n'), 'school-outline')}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${c.label}. Show all majors`}
+                  style={styles.chipWrap}
+                >
+                  {chip}
+                </Pressable>
+              ) : (
+                <View key={c.label} style={styles.chipWrap}>
+                  {chip}
+                </View>
+              );
+            })}
           </View>
         )}
         <View style={styles.emptyButtons}>
@@ -258,7 +286,8 @@ const styles = StyleSheet.create({
   emptyCard: { width: '100%', maxWidth: 420, borderRadius: 20, padding: 28, alignItems: 'center', elevation: 3, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
   emptyIcon: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 16 },
-  chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
+  chipWrap: { maxWidth: '100%' },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, maxWidth: '100%' },
   emptyButtons: { width: '100%', gap: 10, marginTop: 20 },
   actions: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 24, paddingVertical: 16 },
   round: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', elevation: 4, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
