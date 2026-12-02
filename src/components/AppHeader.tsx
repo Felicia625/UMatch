@@ -7,6 +7,7 @@ import { WIDE_SCREEN } from '../constants/layout';
 import { useTheme } from '../constants/theme';
 import { isSignedIn, useAuth } from '../providers/AuthProvider';
 import { withLeaveGuard } from '../utils/leaveGuard';
+import { isDesktopApp } from '../utils/desktopApp';
 
 // Just the parts of the react-navigation header props we use, so this works for both the Stack and the Tabs.
 export interface HeaderProps {
@@ -80,7 +81,7 @@ export function AppHeader({
         <View style={styles.actions}>
           {extra}
           {/* Guide, Settings and Download app never link to each other, so they cannot pile up on the stack. */}
-          {signedIn && !onRailPage && Platform.OS === 'web' && (
+          {signedIn && !onRailPage && Platform.OS === 'web' && !isDesktopApp && (
             <Pressable onPress={() => router.push('/download')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Download app">
               <Ionicons name="download-outline" size={24} color="#FFFFFF" />
             </Pressable>

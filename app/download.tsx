@@ -3,10 +3,14 @@ import { Linking, StyleSheet, Text, View } from 'react-native';
 import { Button, HEADER_EDGES, Screen } from '../src/components/ui';
 import { DOWNLOADS, DownloadInfo } from '../src/constants/downloads';
 import { useTheme } from '../src/constants/theme';
+import { Redirect } from 'expo-router';
+import { isDesktopApp } from '../src/utils/desktopApp';
 
 /** Website: where to get UMatch as an Android app (APK) or a Windows app (EXE), with what each one needs. */
 export default function DownloadApp() {
   const t = useTheme();
+
+  if (isDesktopApp) return <Redirect href="/" />;
 
   const card = (icon: 'logo-android' | 'logo-windows', platform: string, fileType: string, info: DownloadInfo, buttonTitle: string) => (
     <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.outline }]}>

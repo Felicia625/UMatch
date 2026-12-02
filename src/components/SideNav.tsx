@@ -6,6 +6,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../constants/theme';
 import { withLeaveGuard } from '../utils/leaveGuard';
+import { isDesktopApp } from '../utils/desktopApp';
 
 export const SIDE_NAV_WIDTH = 64;
 
@@ -80,7 +81,7 @@ export function NavRail({ tabs, shortcut }: { tabs: RailTab[]; shortcut?: 'guide
       {item('guide', 'Guide', (c) => <Ionicons name="help-circle-outline" size={26} color={c} />, shortcut === 'guide', () => openShortcut('/guide'))}
       {item('settings', 'Settings', (c) => <Ionicons name="settings-outline" size={24} color={c} />, shortcut === 'settings', () => openShortcut('/settings'))}
       {/* Only the website offers the app downloads. */}
-      {Platform.OS === 'web' &&
+      {Platform.OS === 'web' && !isDesktopApp &&
         item('download', 'Download app', (c) => <Ionicons name="download-outline" size={24} color={c} />, shortcut === 'download', () => openShortcut('/download'))}
     </View>
   );

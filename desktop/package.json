@@ -1,0 +1,42 @@
+{
+  "name": "umatch-desktop",
+  "version": "1.0.0",
+  "description": "UMatch for Windows (a desktop window around the UMatch website)",
+  "author": "Kelompok 1 UMatch",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64"
+  },
+  "build": {
+    "appId": "com.umatch.desktop",
+    "productName": "UMatch",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "package.json"
+    ],
+    "artifactName": "UMatch-Setup-${version}.exe",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.6.0",
+    "electron-builder": "^26.18.0"
+  }
+}
