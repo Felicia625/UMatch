@@ -14,9 +14,9 @@ export interface DownloadInfo {
 
 export const DOWNLOADS: { android: DownloadInfo; windows: DownloadInfo } = {
   android: {
-    url: '',
-    version: '',
-    size: '',
+    url: 'https://github.com/Felicia625/UMatch/releases/download/v1.0.0/UMatch-1.0.0.apk',
+    version: '1.0.0',
+    size: '97.9 MB',
     requirements: [
       'Android 7.0 or newer', // check against the minimum Android version of the Expo SDK / React Native version used for the build (SDK 58)
       'An internet connection',
@@ -24,9 +24,9 @@ export const DOWNLOADS: { android: DownloadInfo; windows: DownloadInfo } = {
     ],
   },
   windows: {
-    url: '',
-    version: '',
-    size: '',
+    url: 'https://github.com/Felicia625/UMatch/releases/download/v1.0.0/UMatch-Setup-1.0.0.exe',
+    version: '1.0.0',
+    size: '115.8 MB',
     requirements: [
       'Windows 10 or newer, 64-bit', // check this against the Electron version used to build the .exe
       'An internet connection',
