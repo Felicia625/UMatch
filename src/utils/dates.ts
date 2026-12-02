@@ -8,8 +8,11 @@ export function toDate(value: unknown): Date | null {
   return null;
 }
 
+/** 24-hour clock, e.g. 07:05 and 19:43. Written out by hand so it looks the same on every phone and browser, whatever its language. */
 export function formatTime(date: Date | null): string {
-  return date ? date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+  if (!date) return '';
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${two(date.getHours())}:${two(date.getMinutes())}`;
 }
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
@@ -20,20 +23,18 @@ export function dayKey(date: Date | null, now: Date = new Date()): number {
   return startOfDay(date ?? now);
 }
 
-/** Day heading for the chat, like WhatsApp: Today, Yesterday, the weekday for the last week, otherwise the full date. */
+/** Day heading for the chat, like WhatsApp: Today, Yesterday, otherwise the date (e.g. "26 November 2026"). */
 export function formatDayLabel(date: Date | null, now: Date = new Date()): string {
   const d = date ?? now;
   const diff = Math.round((startOfDay(now) - startOfDay(d)) / 86400000);
   if (diff <= 0) return 'Today';
   if (diff === 1) return 'Yesterday';
-  if (diff < 7) return d.toLocaleDateString('en-US', { weekday: 'long' });
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-/** Time for today, otherwise day/month. Used in the match list. */
-export function formatListTime(date: Date | null): string {
+/** Time for today, otherwise the same day heading as in the chat (Yesterday, or the full date). Used in the match list. */
+export function formatListTime(date: Date | null, now: Date = new Date()): string {
   if (!date) return '';
-  const now = new Date();
-  if (date.toDateString() === now.toDateString()) return formatTime(date);
-  return `${date.getDate()}/${date.getMonth() + 1}`;
+  const label = formatDayLabel(date, now);
+  return label === 'Today' ? formatTime(date) : label;
 }

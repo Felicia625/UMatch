@@ -102,7 +102,20 @@ export function ChatView({ matchId, embedded = false, onClose }: { matchId: stri
   const pinned = useMemo(() => messages.filter((m) => m.pinned), [messages]);
   // Inverted list: newest first, so the chat opens at the bottom and the keyboard behaves.
   // Pinned messages stay in the conversation too (marked with a pin) and are also listed in the bar at the top.
-  const regular = useMemo(() => [...messages].reverse(), [messages]);
+  // A day heading is its own row, placed right after the first message of that day in this newest-first list, which puts it
+  // above that message on screen. (Putting it inside the message's own row drew it below the message.)
+  const rows = useMemo<ChatRow[]>(() => {
+    const newestFirst = [...messages].reverse();
+    const out: ChatRow[] = [];
+    newestFirst.forEach((m, i) => {
+      out.push({ kind: 'message', message: m });
+      const older = newestFirst[i + 1];
+      if (!older || dayKey(older.timestamp) !== dayKey(m.timestamp)) {
+        out.push({ kind: 'day', key: `day-${dayKey(m.timestamp)}`, label: formatDayLabel(m.timestamp) });
+      }
+    });
+    return out;
+  }, [messages]);
 
   function onSend() {
     const body = text.trim();
@@ -184,22 +197,17 @@ export function ChatView({ matchId, embedded = false, onClose }: { matchId: stri
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <FlatList
-          data={regular}
+          data={rows}
           inverted
-          keyExtractor={(m) => m.id}
+          keyExtractor={(row) => (row.kind === 'day' ? row.key : row.message.id)}
           contentContainerStyle={{ padding: 12 }}
-          renderItem={({ item, index }) => {
-            // The list is inverted (newest first), so the next item is the previous message. The first message of a day gets
-            // a day heading above it.
-            const older = regular[index + 1];
-            const firstOfDay = !older || dayKey(older.timestamp) !== dayKey(item.timestamp);
-            return (
-              <>
-                {firstOfDay && <DaySeparator label={formatDayLabel(item.timestamp)} />}
-                <Bubble message={item} mine={item.senderId === myId} onLongPress={() => setMenuFor(item)} />
-              </>
-            );
-          }}
+          renderItem={({ item }) =>
+            item.kind === 'day' ? (
+              <DaySeparator label={item.label} />
+            ) : (
+              <Bubble message={item.message} mine={item.message.senderId === myId} onLongPress={() => setMenuFor(item.message)} />
+            )
+          }
         />
 
         {messagesLoaded && messages.length === 0 && allowed && partner && myId ? (
@@ -281,6 +289,8 @@ export function ChatView({ matchId, embedded = false, onClose }: { matchId: stri
   );
 }
 
+type ChatRow = { kind: 'message'; message: Message } | { kind: 'day'; key: string; label: string };
+
 function DaySeparator({ label }: { label: string }) {
   const t = useTheme();
   return (
@@ -325,7 +335,7 @@ const styles = StyleSheet.create({
   panelHeader: { paddingHorizontal: 16, justifyContent: 'center' },
   headerPartner: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   pinnedBar: { maxHeight: 110, paddingHorizontal: 16, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth },
-  dayRow: { alignItems: 'center', marginVertical: 10 },
+  dayRow: { alignItems: 'center', marginVertical: 12 },
   dayPill: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999 },
   bubble: { maxWidth: '80%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 8 },
   quote: { borderLeftWidth: 3, paddingLeft: 8, marginBottom: 6 },
