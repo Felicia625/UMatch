@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useDialog } from '../../src/components/AppDialog';
+import { GetAppLink } from '../../src/components/GetAppLink';
 import { Button, PasswordField, Screen, TextField } from '../../src/components/ui';
 import { EMAIL_DOMAIN } from '../../src/constants/options';
 import { useTheme } from '../../src/constants/theme';
@@ -65,38 +66,41 @@ export default function Login() {
   }
 
   return (
-    <Screen maxWidth={440}>
-      <Text style={[styles.title, { color: t.text }]}>Welcome Back</Text>
-      <Text style={[styles.subtitle, { color: t.textSecondary }]}>Sign in to continue</Text>
+    <View style={{ flex: 1 }}>
+      <Screen maxWidth={440}>
+        <Text style={[styles.title, { color: t.text }]}>Welcome Back</Text>
+        <Text style={[styles.subtitle, { color: t.textSecondary }]}>Sign in to continue</Text>
 
-      <Text style={[styles.label, { color: t.text }]}>UMN Student Email</Text>
-      <TextField placeholder={`yourname${EMAIL_DOMAIN}`} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
-      <PasswordField placeholder="Password" value={password} onChangeText={setPassword} />
+        <Text style={[styles.label, { color: t.text }]}>UMN Student Email</Text>
+        <TextField placeholder={`yourname${EMAIL_DOMAIN}`} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
+        <PasswordField placeholder="Password" value={password} onChangeText={setPassword} />
 
-      <Pressable onPress={() => { setResetEmail(email); setResetError(''); setForgotOpen(true); }}>
-        <Text style={[styles.link, { color: t.primary }]}>Forgot Password?</Text>
-      </Pressable>
+        <Pressable onPress={() => { setResetEmail(email); setResetError(''); setForgotOpen(true); }}>
+          <Text style={[styles.link, { color: t.primary }]}>Forgot Password?</Text>
+        </Pressable>
 
-      <Button title="Log In" onPress={onLogin} loading={loading} />
-      {needsVerification && <Button title="Resend verification email" variant="ghost" onPress={onResend} />}
+        <Button title="Log In" onPress={onLogin} loading={loading} />
+        {needsVerification && <Button title="Resend verification email" variant="ghost" onPress={onResend} />}
 
-      <Text style={[styles.or, { color: t.textSecondary }]}>or</Text>
-      <Button title="Sign Up" variant="outline" onPress={() => router.push('/register')} />
+        <Text style={[styles.or, { color: t.textSecondary }]}>or</Text>
+        <Button title="Sign Up" variant="outline" onPress={() => router.push('/register')} />
 
-      <Modal visible={forgotOpen} transparent animationType="fade" onRequestClose={() => setForgotOpen(false)}>
-        <View style={styles.backdrop}>
-          <View style={[styles.dialog, { backgroundColor: t.surface }]}>
-            <Text style={[styles.dialogTitle, { color: t.text }]}>Reset Password</Text>
-            <Text style={{ color: t.textSecondary, marginBottom: 12 }}>Enter your email to receive a reset link.</Text>
-            <TextField placeholder="UMN Student Email" value={resetEmail} onChangeText={setResetEmail} autoCapitalize="none" keyboardType="email-address" />
-            {!!resetError && <Text style={{ color: t.danger, marginBottom: 8 }}>{resetError}</Text>}
-            <Button title="Send reset link" onPress={onReset} />
-            <Button title="Cancel" variant="ghost" onPress={() => setForgotOpen(false)} />
+        <Modal visible={forgotOpen} transparent animationType="fade" onRequestClose={() => setForgotOpen(false)}>
+          <View style={styles.backdrop}>
+            <View style={[styles.dialog, { backgroundColor: t.surface }]}>
+              <Text style={[styles.dialogTitle, { color: t.text }]}>Reset Password</Text>
+              <Text style={{ color: t.textSecondary, marginBottom: 12 }}>Enter your email to receive a reset link.</Text>
+              <TextField placeholder="UMN Student Email" value={resetEmail} onChangeText={setResetEmail} autoCapitalize="none" keyboardType="email-address" />
+              {!!resetError && <Text style={{ color: t.danger, marginBottom: 8 }}>{resetError}</Text>}
+              <Button title="Send reset link" onPress={onReset} />
+              <Button title="Cancel" variant="ghost" onPress={() => setForgotOpen(false)} />
+            </View>
           </View>
-        </View>
-      </Modal>
-      {dialog}
-    </Screen>
+        </Modal>
+        {dialog}
+      </Screen>
+    <GetAppLink />
+    </View>
   );
 }
 

@@ -2,12 +2,14 @@ import { useRouter } from 'expo-router';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { palette } from '../../src/constants/theme';
+import { GetAppLink } from '../../src/components/GetAppLink';
 import { Button } from '../../src/components/ui';
 
 export default function Onboarding() {
   const router = useRouter();
   return (
     <SafeAreaView style={styles.container}>
+      <GetAppLink color={palette.light.primary} />
       <View style={styles.center}>
         <Image source={require('../../assets/logo.png')} style={styles.logo} resizeMode="contain" />
         <Text style={styles.subtitle}>Connect with fellow UMN students</Text>

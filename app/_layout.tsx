@@ -31,7 +31,8 @@ function AuthGate() {
     if (initializing || !ready) return;
     SplashScreen.hideAsync();
     const inAuthGroup = segments[0] === '(auth)';
-    const isPublic = inAuthGroup || segments[0] === 'terms'; // Terms are reachable signed in and signed out
+    // Terms and the Download page are reachable signed in and signed out (the sign-in screens link to both).
+    const isPublic = inAuthGroup || segments[0] === 'terms' || segments[0] === 'download';
     const signedIn = isSignedIn(user);
     if (!signedIn && !isPublic) router.replace('/onboarding');
     else if (signedIn && inAuthGroup) router.replace('/');

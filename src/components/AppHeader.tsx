@@ -58,7 +58,8 @@ export function AppHeader({
   const pathname = usePathname();
   const { user } = useAuth();
   // On a wide screen Guide and Settings are in the side navigation, so the title bar does not repeat them, and those two
-  // pages (reached from the navigation, not from another page) have no back button.
+  // pages (reached from the navigation, not from another page) have no back button. Signed out there is no navigation rail
+  // (the Download page is opened from the sign-in screens), so the back button stays.
   const wide = useWindowDimensions().width >= WIDE_SCREEN;
   const onRailPage = pathname === '/guide' || pathname === '/settings' || pathname === '/download';
   const signedIn = isSignedIn(user) && !wide; // the Terms screen is also reachable signed out, without the help/settings buttons
@@ -66,7 +67,7 @@ export function AppHeader({
   return (
     <View style={{ backgroundColor: t.primary, paddingTop: insets.top }}>
       <View style={styles.bar}>
-        {showBack && !(wide && onRailPage) && (
+        {showBack && !(wide && onRailPage && isSignedIn(user)) && (
           <Pressable onPress={() => withLeaveGuard(() => (router.canGoBack() ? router.back() : router.replace('/')))} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back">
             <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
           </Pressable>
