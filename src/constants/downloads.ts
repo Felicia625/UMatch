@@ -14,7 +14,7 @@ export interface DownloadInfo {
 
 export const DOWNLOADS: { android: DownloadInfo; windows: DownloadInfo } = {
   android: {
-    url: 'https://github.com/Felicia625/UMatch/releases/download/v1.0.0/UMatch-1.0.0.apk',
+    url: 'https://github.com/Felicia625/UMatch/releases/download/v1.0.0/UMatch.apk',
     version: '1.0.0',
     size: '97.9 MB',
     requirements: [
