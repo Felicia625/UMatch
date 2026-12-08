@@ -16,10 +16,7 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "package": "com.umatch.app",
-      "permissions": [
-        "android.permission.RECORD_AUDIO"
-      ]
+      "package": "com.umatch.app"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -27,7 +24,12 @@
     "plugins": [
       "expo-router",
       "expo-status-bar",
-      "expo-image-picker",
+      [
+        "expo-image-picker",
+        {
+          "microphonePermission": false
+        }
+      ],
       [
         "expo-splash-screen",
         {
