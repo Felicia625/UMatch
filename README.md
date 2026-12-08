@@ -10,8 +10,8 @@ UMatch is a mobile and web app for Universitas Multimedia Nusantara (UMN) studen
 
 **Account**
 - Sign up and log in with a UMN student email (`@student.umn.ac.id`) and email verification; forgot password by reset email.
-- Date of birth instead of age (minimum age 17); the age is calculated from it every time a profile is loaded.
-- A public **username** is shown everywhere. The full name (taken from the email) stays private.
+- Date of birth instead of age (minimum age 17). The date of birth is private; the public profile stores only the age as a number, which is refreshed from the date of birth after sign-in.
+- A public **username** is shown everywhere. The full name (taken from the email), the email and the date of birth are kept in a private document that only their owner can read.
 - Edit profile with photo upload, unsaved-changes warning, change password, delete account (asks for the password first).
 
 **Discover**
@@ -105,7 +105,7 @@ Everything with the `EXPO_PUBLIC_` prefix is bundled into the app, so never put 
 
 ### Firebase setup
 - **Authentication**: enable Email/Password. Accounts must verify their email before they can log in.
-- **Firestore rules**: the rules are in `firestore.rules.proposed`. Copy them into Firebase console → Firestore → Rules and press Publish (republish after every change to that file).
+- **Firestore rules**: the rules are in `firestore.rules`. Publish them with `firebase deploy --only firestore:rules` (or copy the file into Firebase console → Firestore → Rules and press Publish). Republish after every change to that file. An app version built before the private-data change cannot register or edit a profile once the new rules are published, so release a new app build at the same time.
 - **AI conversation starters** (optional): Firebase console → AI Logic → Get started → Gemini Developer API, then set `EXPO_PUBLIC_GEMINI_MODEL`. Without it the app uses the built-in ideas only.
 - Deleting users in the Firestore console does not delete their login. Remove them in Authentication → Users too, or use *Delete account* in the app.
 
@@ -113,7 +113,8 @@ Everything with the `EXPO_PUBLIC_` prefix is bundled into the app, so never put 
 
 | Collection | Content |
 |---|---|
-| `users/{uid}` | username, name, email, birthDate, gender (`M`/`F`), major, schoolyear, bio, photoUrl, `friendFirst` (Friend Mode), preference (batch, majors) |
+| `users/{uid}` | username, age (a number), gender (`M`/`F`), major, schoolyear, bio, photoUrl, `friendFirst` (Friend Mode), preference (batch, majors). Readable by every verified UMN student, so it holds no name, email or birth date |
+| `users/{uid}/private/account` | name, email, birthDate. Only the owner can read it; the name and the email cannot be changed after sign-up. Accounts made before this document existed are moved to it when their owner signs in |
 | `swipes/{uid}` | `liked[]`, `passed[]`, `likeModes` (`{ otherUid: 'friend' \| 'dating' }`, the mode each like was made in) |
 | `matches/{uidA_uidB}` (ids sorted) | `users[]`, `friend` (mode of the match), `modeHistory[]`, `lastMessage`, `lastSenderId`, `timestamp`; subcollection `chats/{id}` with the messages |
 | `blocks/{uid}` | `blockedUsers[]` |
@@ -156,7 +157,7 @@ npx tsc --noEmit         # type check
 ```
 The tests cover the pure logic: age from birth date, names from the email, registration validation, who-can-see-whom, like modes, the force layout and shortest path, year preferences, conversation starters, and the Firestore document normaliser.
 
-**Firestore rules tests**: `rules-tests/firestore.rules.test.js` uses `@firebase/rules-unit-testing` and expects the Firebase emulator on `127.0.0.1:8080` and the rules in a file named `firestore.rules` in the project root (a copy of `firestore.rules.proposed`).
+**Firestore rules tests**: `rules-tests/firestore.rules.test.js` uses `@firebase/rules-unit-testing` and expects the Firebase emulator on `127.0.0.1:8080` and the rules in the file `firestore.rules` in the project root.
 
 ## Notifications
 
