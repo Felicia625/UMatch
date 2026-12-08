@@ -2,13 +2,11 @@ import {
   collection,
   doc,
   DocumentData,
-  deleteField,
   documentId,
   getDoc,
   getDocs,
   query,
   serverTimestamp,
-  setDoc,
   updateDoc,
   where,
   writeBatch,
@@ -132,32 +130,4 @@ export async function getAccount(uid: string): Promise<PrivateAccount | null> {
 /** Only the birth date can be changed; the name and the email are fixed by the rules. */
 export async function updateAccount(uid: string, patch: { birthDate: string }): Promise<void> {
   await updateDoc(accountRef(uid), patch);
-}
-
-/**
- * Runs once after sign-in. Accounts made before the private document existed still have `name`, `email` and `birthDate`
- * in the public users/{uid} document, where every verified student can read them. This copies them to the private
- * document, removes them from the public one, and keeps the public `age` number up to date.
- */
-export async function moveToPrivateAccount(uid: string, authEmail?: string | null): Promise<void> {
-  const [pub, priv] = await Promise.all([getDoc(doc(db, 'users', uid)), getDoc(accountRef(uid))]);
-  if (!pub.exists()) return;
-  const d = pub.data();
-  const legacy = (['email', 'name', 'birthDate'] as const).filter((k) => k in d);
-
-  if (!priv.exists() && legacy.length > 0) {
-    await setDoc(accountRef(uid), {
-      name: typeof d.name === 'string' ? d.name : '',
-      email: typeof d.email === 'string' ? d.email : authEmail ?? '',
-      ...(typeof d.birthDate === 'string' ? { birthDate: d.birthDate } : {}),
-    });
-  }
-
-  const birthDate = (priv.exists() ? priv.data().birthDate : undefined) ?? d.birthDate;
-  const age = typeof birthDate === 'string' ? ageFromBirthDate(birthDate) : null;
-
-  const patch: DocumentData = {};
-  legacy.forEach((k) => (patch[k] = deleteField()));
-  if (age !== null && age !== d.age) patch.age = age;
-  if (Object.keys(patch).length > 0) await updateDoc(doc(db, 'users', uid), patch);
 }

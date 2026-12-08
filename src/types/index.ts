@@ -14,7 +14,7 @@ export interface Preferences {
 export interface UserProfile {
   uid: string;
   username: string;
-  age: number; // stored as a number; refreshed from the private birth date by moveToPrivateAccount()
+  age: number; // stored as a number; the birth date itself is in the private account document
   gender: Gender;
   major?: MajorCode;
   schoolyear: string;

@@ -173,11 +173,11 @@ firebase deploy --only firestore:rules
 Firestore rules work per document, not per field, so anything in `users/{uid}` can be read by every verified UMN student. The full name, email and birth date are therefore kept in `users/{uid}/private/account`, which only the owner can read, and the rules refuse these three fields in `users/{uid}`. The public document keeps `age` as a number.
 
 - New accounts: `createUserDocument` writes both documents in one batch.
-- Old accounts: `moveToPrivateAccount` (called after sign-in from `app/_layout.tsx`, and before Edit Profile loads) copies the three fields to the private document, removes them from the public one, and refreshes `age`. An old account is moved the next time its owner signs in. **An account that never signs in again keeps its data in the public document** until it is cleaned up by hand (delete old test accounts, or edit the documents in the Firebase console).
+- Old accounts: the accounts made before the change were only test accounts and were deleted, so the app has no migration code. If an account that still keeps `name`, `email` or `birthDate` in `users/{uid}` ever turns up, delete it or remove the fields by hand in the Firebase console (the rules allow removing these fields, not writing them).
 - Order of a release: the new web build, the rules and a new APK should go out together. Until an APK is updated, the old version cannot register or edit a profile after the rules are published.
-- Check after the first release: sign in once with a test account, then confirm in the Firebase console that `users/{uid}` has no `name`, `email` or `birthDate`, and that `users/{uid}/private/account` exists.
+- Check after the first release: register a new test account, then confirm in the Firebase console that `users/{uid}` has no `name`, `email` or `birthDate`, and that `users/{uid}/private/account` exists.
 
-`rules-tests/firestore.rules.test.js` has 68 tests (Jest has 108 tests in 14 suites), all passing locally:
+`rules-tests/firestore.rules.test.js` has 68 tests (run `npm test` for the Jest tests), all passing locally:
 
 ```powershell
 npm run test:rules     # firebase emulators:exec --only firestore "jest --config jest.rules.config.js"

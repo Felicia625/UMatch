@@ -17,7 +17,7 @@ import { friendlyAuthError } from '../../src/services/auth';
 import { ageFromBirthDate } from '../../src/utils/age';
 import { oppositeGender } from '../../src/utils/preferences';
 import { uploadProfilePhoto } from '../../src/services/uploads';
-import { getAccount, getUser, moveToPrivateAccount, updateAccount, updateUser } from '../../src/services/users';
+import { getAccount, getUser, updateAccount, updateUser } from '../../src/services/users';
 import { MajorCode, PrivateAccount, Preferences, UserProfile } from '../../src/types';
 
 const majorOptions = MAJORS.map((m) => ({ value: m.code, label: m.label }));
@@ -120,10 +120,7 @@ export default function EditProfile() {
 
   useEffect(() => {
     if (!user) return;
-    // moveToPrivateAccount first: an old account may still keep its email and birth date in the public profile.
-    moveToPrivateAccount(user.uid, user.email)
-      .catch(() => undefined)
-      .then(() => Promise.all([getUser(user.uid), getAccount(user.uid)]))
+    Promise.all([getUser(user.uid), getAccount(user.uid)])
       .then(([p, acc]) => {
         if (!p || !acc) return notify('User data not found', undefined, 'alert-circle-outline');
         setLoaded(p);
