@@ -1,0 +1,524 @@
+diff --git a/__tests__/helpers.ts b/__tests__/helpers.ts
+index 36224a8..1920a2c 100644
+--- a/__tests__/helpers.ts
++++ b/__tests__/helpers.ts
+@@ -5,10 +5,7 @@ export function makeUser(overrides: Partial<UserProfile> = {}): UserProfile {
+   return {
+     uid: 'u1',
+     username: 'user1',
+-    name: 'User One',
+-    email: 'user1@student.umn.ac.id',
+     age: 20,
+-    birthDate: '2006-01-01',
+     gender: 'M',
+     major: 'TI',
+     schoolyear: '2023',
+diff --git a/__tests__/services/users.test.ts b/__tests__/services/users.test.ts
+index 1de107a..5d67d96 100644
+--- a/__tests__/services/users.test.ts
++++ b/__tests__/services/users.test.ts
+@@ -4,6 +4,7 @@ import { toUserProfile } from '../../src/services/users';
+ jest.mock('../../src/config/firebase', () => ({ db: {}, auth: {} }));
+ jest.mock('firebase/firestore', () => ({
+   collection: jest.fn(),
++  deleteField: jest.fn(),
+   doc: jest.fn(),
+   documentId: jest.fn(),
+   getDoc: jest.fn(),
+@@ -13,6 +14,7 @@ jest.mock('firebase/firestore', () => ({
+   setDoc: jest.fn(),
+   updateDoc: jest.fn(),
+   where: jest.fn(),
++  writeBatch: jest.fn(),
+ }));
+ 
+ afterEach(() => {
+@@ -23,8 +25,6 @@ describe('toUserProfile', () => {
+   it('normalises an old-style document', () => {
+     const profile = toUserProfile('abc', {
+       username: 'a',
+-      name: 'A',
+-      email: 'a@student.umn.ac.id',
+       password: 'plain-text-secret',
+       age: '21',
+       gender: 'Female',
+@@ -47,11 +47,15 @@ describe('toUserProfile', () => {
+     expect(profile).not.toHaveProperty('password');
+   });
+ 
+-  it('works out age from the birth date and ignores the old age field', () => {
+-    jest.useFakeTimers().setSystemTime(new Date(2026, 10, 15));
+-    const profile = toUserProfile('abc', { birthDate: '2000-05-20', age: '99' });
+-    expect(profile.age).toBe(26);
+-    expect(profile.birthDate).toBe('2000-05-20');
++  it('uses the stored age number', () => {
++    expect(toUserProfile('abc', { age: 26 }).age).toBe(26);
++  });
++
++  it('never copies the private fields (name, email, birth date) into the public profile', () => {
++    const profile = toUserProfile('abc', { name: 'A B', email: 'a@student.umn.ac.id', birthDate: '2000-05-20', age: 26 });
++    expect(profile).not.toHaveProperty('name');
++    expect(profile).not.toHaveProperty('email');
++    expect(profile).not.toHaveProperty('birthDate');
+   });
+ 
+   it('reads friendFirst, which is false when missing', () => {
+diff --git a/app/(tabs)/profile.tsx b/app/(tabs)/profile.tsx
+index 38e5265..8c104f2 100644
+--- a/app/(tabs)/profile.tsx
++++ b/app/(tabs)/profile.tsx
+@@ -13,8 +13,8 @@ import { useTheme } from '../../src/constants/theme';
+ import { useAuth } from '../../src/providers/AuthProvider';
+ import { deleteAccount } from '../../src/services/account';
+ import { changePassword, friendlyAuthError, logout } from '../../src/services/auth';
+-import { getUser, updateUser } from '../../src/services/users';
+-import { UserProfile } from '../../src/types';
++import { getAccount, getUser, updateUser } from '../../src/services/users';
++import { PrivateAccount, UserProfile } from '../../src/types';
+ import { yearPreferenceLabel } from '../../src/utils/preferences';
+ 
+ type IconName = React.ComponentProps<typeof Ionicons>['name'];
+@@ -30,6 +30,7 @@ export default function Profile() {
+   const router = useRouter();
+   const { user } = useAuth();
+   const [profile, setProfile] = useState<UserProfile | null>(null);
++  const [account, setAccount] = useState<PrivateAccount | null>(null); // full name and email: private
+   const [pwOpen, setPwOpen] = useState(false);
+   const [deleteOpen, setDeleteOpen] = useState(false);
+   const { dialog, notify } = useDialog();
+@@ -39,8 +40,12 @@ export default function Profile() {
+     useCallback(() => {
+       if (!user) return;
+       let active = true;
+-      getUser(user.uid)
+-        .then((p) => active && setProfile(p))
++      Promise.all([getUser(user.uid), getAccount(user.uid).catch(() => null)])
++        .then(([p, acc]) => {
++          if (!active) return;
++          setProfile(p);
++          setAccount(acc);
++        })
+         .catch(() => active && notify('Failed to load profile', 'Check your connection and try again.', 'alert-circle-outline'));
+       return () => {
+         active = false;
+@@ -128,8 +133,8 @@ export default function Profile() {
+         </Card>
+ 
+         <Card title="Private Details">
+-          <Row label="Full Name" value={profile?.name} />
+-          <Row label="Email" value={profile?.email} />
++          <Row label="Full Name" value={account?.name} />
++          <Row label="Email" value={account?.email ?? user?.email ?? undefined} />
+           <Row
+             label="Password"
+             value={
+diff --git a/app/_layout.tsx b/app/_layout.tsx
+index 25fd58f..d052fbd 100644
+--- a/app/_layout.tsx
++++ b/app/_layout.tsx
+@@ -12,6 +12,7 @@ import { WebScrollbar } from '../src/components/WebScrollbar';
+ import { useThemeSettings } from '../src/constants/theme';
+ import { AuthProvider, isSignedIn, useAuth } from '../src/providers/AuthProvider';
+ import { ThemeProvider } from '../src/providers/ThemeProvider';
++import { moveToPrivateAccount } from '../src/services/users';
+ 
+ SplashScreen.preventAutoHideAsync();
+ 
+@@ -38,6 +39,12 @@ function AuthGate() {
+     else if (signedIn && inAuthGroup) router.replace('/');
+   }, [initializing, ready, user, segments, router]);
+ 
++  // One-time clean-up for accounts that still keep their email, full name and birth date in the public profile.
++  useEffect(() => {
++    if (!user || !isSignedIn(user)) return;
++    moveToPrivateAccount(user.uid, user.email).catch((e) => console.warn('Could not move private data', e));
++  }, [user]);
++
+   return (
+     <>
+       <WebScrollbar />
+diff --git a/app/profile/edit.tsx b/app/profile/edit.tsx
+index ac3f785..4539322 100644
+--- a/app/profile/edit.tsx
++++ b/app/profile/edit.tsx
+@@ -17,8 +17,8 @@ import { friendlyAuthError } from '../../src/services/auth';
+ import { ageFromBirthDate } from '../../src/utils/age';
+ import { oppositeGender } from '../../src/utils/preferences';
+ import { uploadProfilePhoto } from '../../src/services/uploads';
+-import { getUser, updateUser } from '../../src/services/users';
+-import { MajorCode, Preferences, UserProfile } from '../../src/types';
++import { getAccount, getUser, moveToPrivateAccount, updateAccount, updateUser } from '../../src/services/users';
++import { MajorCode, PrivateAccount, Preferences, UserProfile } from '../../src/types';
+ 
+ const majorOptions = MAJORS.map((m) => ({ value: m.code, label: m.label }));
+ 
+@@ -32,6 +32,7 @@ export default function EditProfile() {
+   const { user } = useAuth();
+ 
+   const [loaded, setLoaded] = useState<UserProfile | null>(null);
++  const [account, setAccount] = useState<PrivateAccount | null>(null); // email and birth date: private, only the owner can read them
+   const [saving, setSaving] = useState(false);
+   const [photo, setPhoto] = useState<{ uri: string; base64: string } | null>(null); // newly picked photo, not uploaded yet
+   const [username, setUsername] = useState('');
+@@ -50,7 +51,7 @@ export default function EditProfile() {
+     (!!photo ||
+       username !== loaded.username ||
+       bio !== loaded.bio ||
+-      birthDate !== (loaded.birthDate ?? '') ||
++      birthDate !== (account?.birthDate ?? '') ||
+       friendFirst !== loaded.friendFirst ||
+       schoolyear !== loaded.schoolyear ||
+       major !== (loaded.major ?? '') ||
+@@ -119,13 +120,17 @@ export default function EditProfile() {
+ 
+   useEffect(() => {
+     if (!user) return;
+-    getUser(user.uid)
+-      .then((p) => {
+-        if (!p) return notify('User data not found', undefined, 'alert-circle-outline');
++    // moveToPrivateAccount first: an old account may still keep its email and birth date in the public profile.
++    moveToPrivateAccount(user.uid, user.email)
++      .catch(() => undefined)
++      .then(() => Promise.all([getUser(user.uid), getAccount(user.uid)]))
++      .then(([p, acc]) => {
++        if (!p || !acc) return notify('User data not found', undefined, 'alert-circle-outline');
+         setLoaded(p);
++        setAccount(acc);
+         setUsername(p.username);
+         setBio(p.bio);
+-        setBirthDate(p.birthDate ?? '');
++        setBirthDate(acc.birthDate ?? '');
+         setFriendFirst(p.friendFirst);
+         setSchoolyear(p.schoolyear);
+         setMajor(p.major ?? '');
+@@ -206,7 +211,7 @@ export default function EditProfile() {
+       const patch: Parameters<typeof updateUser>[1] = {
+         username: username.trim(),
+         bio: bio.trim(),
+-        birthDate,
++        age, // public number; the birth date itself is saved in the private document below
+         friendFirst,
+         schoolyear,
+         major: (major || undefined) as MajorCode | undefined,
+@@ -217,6 +222,7 @@ export default function EditProfile() {
+         patch.photoUrl = photoUrl;
+         patch.photoVerified = false;
+       }
++      await updateAccount(user.uid, { birthDate });
+       await updateUser(user.uid, patch);
+       skipGuard.current = true;
+       router.back();
+@@ -250,7 +256,7 @@ export default function EditProfile() {
+ 
+           <FriendModeSwitch value={friendFirst} onChange={setFriendFirst} />
+           <TextField placeholder="Username" value={username} onChangeText={setUsername} autoCapitalize="none" />
+-          <TextField value={loaded.name} editable={false} style={{ opacity: 0.6 }} />
++          <TextField value={account?.name ?? ''} editable={false} style={{ opacity: 0.6 }} />
+           <Text style={{ color: t.textSecondary, fontSize: 12, marginTop: -6, marginBottom: 12 }}>
+             Your full name is set from your email and can't be changed.
+           </Text>
+@@ -258,7 +264,7 @@ export default function EditProfile() {
+           <BirthDateField value={birthDate} onChange={setBirthDate} />
+           <OptionPicker label="School year" value={schoolyear} onChange={setSchoolyear} options={yearOptions} />
+           <OptionPicker label="Major" value={major} onChange={setMajor} options={majorOptions} />
+-          <TextField value={loaded.email} editable={false} style={{ opacity: 0.6 }} />
++          <TextField value={account?.email ?? ''} editable={false} style={{ opacity: 0.6 }} />
+           <TextField value={GENDERS.find((g) => g.code === loaded.gender)?.label ?? ''} editable={false} style={{ opacity: 0.6 }} />
+ 
+           <Text style={[styles.section, { color: t.primary }]}>I want to connect with</Text>
+diff --git a/firestore.rules b/firestore.rules
+index 36c62c4..d6269a3 100644
+--- a/firestore.rules
++++ b/firestore.rules
+@@ -33,15 +33,34 @@ service cloud.firestore {
+       return otherUid(get(/databases/$(database)/documents/matches/$(matchId)).data.users);
+     }
+ 
++    // Rules work per document, not per field, so anything stored in users/{uid} can be read by every verified UMN student.
++    // The private data (full name, email, date of birth) therefore lives in users/{uid}/private/account, and the public
++    // document may not contain those three fields (the public document keeps only a number `age`).
++    function hasPrivateFields(d) { return 'email' in d || 'name' in d || 'birthDate' in d; }
++
+     match /users/{uid} {
+       allow read: if umnVerified();
+       // Created right after sign-up, before the email is verified, so only the domain is checked here.
+       allow create: if signedIn() && request.auth.uid == uid
+-                    && request.auth.token.email.matches('.*@student[.]umn[.]ac[.]id');
++                    && request.auth.token.email.matches('.*@student[.]umn[.]ac[.]id')
++                    && !hasPrivateFields(request.resource.data);
++      // Removing the three fields from an old document (the one-time move to the private document) is allowed;
++      // adding them is not.
+       allow update: if umnVerified() && request.auth.uid == uid
+-                    && request.resource.data.get('name', null) == resource.data.get('name', null)
++                    && !hasPrivateFields(request.resource.data)
+                     && request.resource.data.get('photoVerified', false) == resource.data.get('photoVerified', false);
+       allow delete: if signedIn() && request.auth.uid == uid;
++
++      // Only the owner can read this document. The full name and the email are set once and cannot be changed afterwards.
++      match /private/account {
++        allow read: if umnVerified() && request.auth.uid == uid;
++        allow create: if signedIn() && request.auth.uid == uid
++                      && request.auth.token.email.matches('.*@student[.]umn[.]ac[.]id');
++        allow update: if umnVerified() && request.auth.uid == uid
++                      && request.resource.data.get('name', null) == resource.data.get('name', null)
++                      && request.resource.data.get('email', null) == resource.data.get('email', null);
++        allow delete: if signedIn() && request.auth.uid == uid;
++      }
+     }
+ 
+     // Everyone can read (the mutual-like check and "who liked me" need other people's documents), but a person can only
+diff --git a/rules-tests/firestore.rules.test.js b/rules-tests/firestore.rules.test.js
+index 2483fc0..52ca3aa 100644
+--- a/rules-tests/firestore.rules.test.js
++++ b/rules-tests/firestore.rules.test.js
+@@ -1,6 +1,6 @@
+ const fs = require('fs');
+ const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
+-const { doc, getDoc, setDoc, updateDoc, deleteDoc, arrayRemove, arrayUnion } = require('firebase/firestore');
++const { doc, getDoc, setDoc, updateDoc, deleteDoc, deleteField, arrayRemove, arrayUnion } = require('firebase/firestore');
+ 
+ let env;
+ beforeAll(async () => {
+@@ -15,8 +15,11 @@ beforeEach(async () => {
+   await env.clearFirestore();
+   await env.withSecurityRulesDisabled(async (ctx) => {
+     const db = ctx.firestore();
+-    await setDoc(doc(db, 'users/alice'), { uid: 'alice', username: 'alice', name: 'Alice Full', photoVerified: false });
+-    await setDoc(doc(db, 'users/bob'), { uid: 'bob', username: 'bob', name: 'Bob Full' });
++    await setDoc(doc(db, 'users/alice'), { uid: 'alice', username: 'alice', age: 21, photoVerified: false });
++    await setDoc(doc(db, 'users/alice/private/account'), { name: 'Alice Full', email: 'alice@student.umn.ac.id', birthDate: '2005-01-01' });
++    await setDoc(doc(db, 'users/bob'), { uid: 'bob', username: 'bob' });
++    // An account made before the private document existed: the private data is still in the public document.
++    await setDoc(doc(db, 'users/legacy'), { uid: 'legacy', username: 'legacy', name: 'Legacy Full', email: 'legacy@student.umn.ac.id', birthDate: '2004-02-03', age: 22 });
+     await setDoc(doc(db, 'swipes/alice'), { liked: ['bob'], passed: [] });
+     await setDoc(doc(db, 'swipes/bob'), { liked: ['alice'], passed: [] });
+     await setDoc(doc(db, 'swipes/dave'), { liked: ['erin'], passed: [] });
+@@ -36,11 +39,50 @@ describe('users', () => {
+   test('non-UMN / unverified account cannot read', () => assertFails(getDoc(doc(fake(), 'users/alice'))));
+   test('verified UMN student can read', () => assertSucceeds(getDoc(doc(umn('bob'), 'users/alice'))));
+   test('owner can update own bio', () => assertSucceeds(updateDoc(doc(umn('alice'), 'users/alice'), { bio: 'hello' })));
+-  test('owner cannot change the full name', () => assertFails(updateDoc(doc(umn('alice'), 'users/alice'), { name: 'Other' })));
++  test('owner cannot put a full name, email or birth date into the public profile', async () => {
++    await assertFails(updateDoc(doc(umn('alice'), 'users/alice'), { name: 'Other' }));
++    await assertFails(updateDoc(doc(umn('alice'), 'users/alice'), { email: 'alice@student.umn.ac.id' }));
++    await assertFails(updateDoc(doc(umn('alice'), 'users/alice'), { birthDate: '2005-01-01' }));
++  });
++  test('a new public profile cannot contain the private fields', async () => {
++    await assertFails(setDoc(doc(umn('carol'), 'users/carol'), { uid: 'carol', username: 'carol', email: 'carol@student.umn.ac.id' }));
++    await assertSucceeds(setDoc(doc(umn('carol'), 'users/carol'), { uid: 'carol', username: 'carol', age: 20 }));
++  });
++  test('an old account can remove its private fields from the public profile (the one-time move)', () =>
++    assertSucceeds(updateDoc(doc(umn('legacy'), 'users/legacy'), { name: deleteField(), email: deleteField(), birthDate: deleteField(), age: 22 })));
++  test('an old account cannot edit its profile until the private fields are removed', () =>
++    assertFails(updateDoc(doc(umn('legacy'), 'users/legacy'), { bio: 'x' })));
+   test('owner cannot set photoVerified', () => assertFails(updateDoc(doc(umn('alice'), 'users/alice'), { photoVerified: true })));
+   test("another user cannot update someone's profile", () => assertFails(updateDoc(doc(umn('bob'), 'users/alice'), { bio: 'x' })));
+ });
+ 
++describe('users/{uid}/private/account (full name, email, birth date)', () => {
++  const acc = (ctx, uid) => doc(ctx, `users/${uid}/private/account`);
++  test('another verified UMN student cannot read it', () => assertFails(getDoc(acc(umn('bob'), 'alice'))));
++  test('a guest and an unverified account cannot read it', async () => {
++    await assertFails(getDoc(acc(guest(), 'alice')));
++    await assertFails(getDoc(acc(fake(), 'alice')));
++  });
++  test('the owner can read it', () => assertSucceeds(getDoc(acc(umn('alice'), 'alice'))));
++  test('the owner can change the birth date', () => assertSucceeds(updateDoc(acc(umn('alice'), 'alice'), { birthDate: '2004-12-31' })));
++  test('the owner cannot change the full name or the email', async () => {
++    await assertFails(updateDoc(acc(umn('alice'), 'alice'), { name: 'Other' }));
++    await assertFails(updateDoc(acc(umn('alice'), 'alice'), { email: 'other@student.umn.ac.id' }));
++  });
++  test("nobody can write someone else's private document", async () => {
++    await assertFails(updateDoc(acc(umn('bob'), 'alice'), { birthDate: '1999-01-01' }));
++    await assertFails(setDoc(acc(umn('bob'), 'alice'), { name: 'x', email: 'x@student.umn.ac.id' }));
++  });
++  test('the owner can create it at sign-up (before the email is verified) but a non-UMN account cannot', async () => {
++    const unverifiedUmn = env.authenticatedContext('dora', { email: 'dora@student.umn.ac.id', email_verified: false }).firestore();
++    await assertSucceeds(setDoc(acc(unverifiedUmn, 'dora'), { name: 'Dora Full', email: 'dora@student.umn.ac.id', birthDate: '2005-05-05' }));
++    await assertFails(setDoc(acc(fake(), 'mallory'), { name: 'M', email: 'mallory@example.com' }));
++  });
++  test('only the document named "account" exists in the private folder', () =>
++    assertFails(setDoc(doc(umn('alice'), 'users/alice/private/other'), { x: 1 })));
++  test('the owner can delete it (account deletion)', () => assertSucceeds(deleteDoc(acc(umn('alice'), 'alice'))));
++});
++
+ describe('swipes, blocks, favorites', () => {
+   test('non-UMN account cannot read swipes', () => assertFails(getDoc(doc(fake(), 'swipes/alice'))));
+   test('verified user can read swipes (needed for mutual-like check)', () => assertSucceeds(getDoc(doc(umn('bob'), 'swipes/alice'))));
+diff --git a/src/services/account.ts b/src/services/account.ts
+index 17f7565..38a9db0 100644
+--- a/src/services/account.ts
++++ b/src/services/account.ts
+@@ -47,7 +47,14 @@ export async function deleteAccount(password: string): Promise<void> {
+     ops.push((b) => b.delete(match.ref));
+   }
+ 
+-  const own: DocumentReference[] = [doc(db, 'swipes', uid), doc(db, 'blocks', uid), doc(db, 'connections', uid), doc(db, 'users', uid)];
++  // The private document is a sub-collection document: deleting users/{uid} does not delete it.
++  const own: DocumentReference[] = [
++    doc(db, 'swipes', uid),
++    doc(db, 'blocks', uid),
++    doc(db, 'connections', uid),
++    doc(db, 'users', uid, 'private', 'account'),
++    doc(db, 'users', uid),
++  ];
+   own.forEach((ref) => ops.push((b) => b.delete(ref)));
+ 
+   await commit(ops);
+diff --git a/src/services/users.ts b/src/services/users.ts
+index 395f4f5..75a9513 100644
+--- a/src/services/users.ts
++++ b/src/services/users.ts
+@@ -2,6 +2,7 @@ import {
+   collection,
+   doc,
+   DocumentData,
++  deleteField,
+   documentId,
+   getDoc,
+   getDocs,
+@@ -10,10 +11,11 @@ import {
+   setDoc,
+   updateDoc,
+   where,
++  writeBatch,
+ } from 'firebase/firestore';
+ import { db } from '../config/firebase';
+ import { MAJORS } from '../constants/options';
+-import { Gender, MajorCode, RegistrationInput, UserProfile } from '../types';
++import { Gender, MajorCode, PrivateAccount, RegistrationInput, UserProfile } from '../types';
+ import { ageFromBirthDate } from '../utils/age';
+ import { oppositeGender } from '../utils/preferences';
+ 
+@@ -39,16 +41,12 @@ const toYearPref = (v: unknown): string => {
+ export function toUserProfile(uid: string, d: DocumentData): UserProfile {
+   const gender = toGender(d.gender) ?? 'M';
+   const pref = d.preference ?? {};
+-  const birthDate = typeof d.birthDate === 'string' ? d.birthDate : undefined;
+   // Deliberately never reads `password` or `fcmToken` into the profile object.
+   return {
+     uid,
+     username: d.username ?? '',
+-    name: d.name ?? '',
+-    email: d.email ?? '',
+-    birthDate,
+-    // Age comes from the birth date, so it increases by itself each birthday. Old accounts that only stored an age keep it.
+-    age: (birthDate ? ageFromBirthDate(birthDate) : null) ?? (Number(d.age) || 0),
++    // Never reads `name`, `email` or `birthDate`: those are private (see getAccount). The age is a stored number.
++    age: Number(d.age) || 0,
+     gender,
+     major: toMajor(d.major),
+     schoolyear: String(d.schoolyear ?? ''),
+@@ -84,13 +82,16 @@ export async function getUsersByIds(ids: string[]): Promise<UserProfile[]> {
+   return snaps.flatMap((s) => s.docs.map((d) => toUserProfile(d.id, d.data())));
+ }
+ 
++const accountRef = (uid: string) => doc(db, 'users', uid, 'private', 'account');
++
+ export async function createUserDocument(uid: string, input: RegistrationInput): Promise<void> {
+-  await setDoc(doc(db, 'users', uid), {
++  const batch = writeBatch(db);
++  // Private data: only the owner can read it.
++  batch.set(accountRef(uid), { name: input.name, email: input.email, birthDate: input.birthDate });
++  batch.set(doc(db, 'users', uid), {
+     uid,
+     username: input.username,
+-    name: input.name,
+-    email: input.email,
+-    birthDate: input.birthDate,
++    age: ageFromBirthDate(input.birthDate) ?? 0,
+     gender: input.gender,
+     major: input.major,
+     schoolyear: input.schoolyear,
+@@ -109,8 +110,54 @@ export async function createUserDocument(uid: string, input: RegistrationInput):
+     },
+     createdAt: serverTimestamp(),
+   });
++  await batch.commit();
+ }
+ 
+-export async function updateUser(uid: string, patch: Partial<Omit<UserProfile, 'uid' | 'email'>>): Promise<void> {
++export async function updateUser(uid: string, patch: Partial<Omit<UserProfile, 'uid'>>): Promise<void> {
+   await updateDoc(doc(db, 'users', uid), patch as DocumentData);
+ }
++
++/** The signed-in person's own private data (full name, email, birth date). Other people cannot read it. */
++export async function getAccount(uid: string): Promise<PrivateAccount | null> {
++  const snap = await getDoc(accountRef(uid));
++  if (!snap.exists()) return null;
++  const d = snap.data();
++  return {
++    name: typeof d.name === 'string' ? d.name : '',
++    email: typeof d.email === 'string' ? d.email : '',
++    birthDate: typeof d.birthDate === 'string' ? d.birthDate : undefined,
++  };
++}
++
++/** Only the birth date can be changed; the name and the email are fixed by the rules. */
++export async function updateAccount(uid: string, patch: { birthDate: string }): Promise<void> {
++  await updateDoc(accountRef(uid), patch);
++}
++
++/**
++ * Runs once after sign-in. Accounts made before the private document existed still have `name`, `email` and `birthDate`
++ * in the public users/{uid} document, where every verified student can read them. This copies them to the private
++ * document, removes them from the public one, and keeps the public `age` number up to date.
++ */
++export async function moveToPrivateAccount(uid: string, authEmail?: string | null): Promise<void> {
++  const [pub, priv] = await Promise.all([getDoc(doc(db, 'users', uid)), getDoc(accountRef(uid))]);
++  if (!pub.exists()) return;
++  const d = pub.data();
++  const legacy = (['email', 'name', 'birthDate'] as const).filter((k) => k in d);
++
++  if (!priv.exists() && legacy.length > 0) {
++    await setDoc(accountRef(uid), {
++      name: typeof d.name === 'string' ? d.name : '',
++      email: typeof d.email === 'string' ? d.email : authEmail ?? '',
++      ...(typeof d.birthDate === 'string' ? { birthDate: d.birthDate } : {}),
++    });
++  }
++
++  const birthDate = (priv.exists() ? priv.data().birthDate : undefined) ?? d.birthDate;
++  const age = typeof birthDate === 'string' ? ageFromBirthDate(birthDate) : null;
++
++  const patch: DocumentData = {};
++  legacy.forEach((k) => (patch[k] = deleteField()));
++  if (age !== null && age !== d.age) patch.age = age;
++  if (Object.keys(patch).length > 0) await updateDoc(doc(db, 'users', uid), patch);
++}
+diff --git a/src/types/index.ts b/src/types/index.ts
+index dbf1736..1492b3b 100644
+--- a/src/types/index.ts
++++ b/src/types/index.ts
+@@ -9,15 +9,12 @@ export interface Preferences {
+   majorPreferences: MajorCode[];
+ }
+ 
+-// users/{uid}
++// users/{uid}  (readable by every verified UMN student, so it holds public data only)
+ // Note: the old Android app also stored the plain-text password here. It is intentionally NOT part of this type.
+ export interface UserProfile {
+   uid: string;
+   username: string;
+-  name: string;
+-  email: string;
+-  age: number; // worked out from birthDate every time a profile is loaded
+-  birthDate?: string; // 'YYYY-MM-DD'; missing on very old accounts that only stored an age
++  age: number; // stored as a number; refreshed from the private birth date by moveToPrivateAccount()
+   gender: Gender;
+   major?: MajorCode;
+   schoolyear: string;
+@@ -31,6 +28,13 @@ export interface UserProfile {
+   preference: Preferences;
+ }
+ 
++// users/{uid}/private/account  (readable by the owner only)
++export interface PrivateAccount {
++  name: string; // full name, derived from the email at registration
++  email: string;
++  birthDate?: string; // 'YYYY-MM-DD'
++}
++
+ export interface RegistrationInput {
+   username: string;
+   name: string;

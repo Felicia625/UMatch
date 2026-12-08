@@ -4,6 +4,7 @@ import { toUserProfile } from '../../src/services/users';
 jest.mock('../../src/config/firebase', () => ({ db: {}, auth: {} }));
 jest.mock('firebase/firestore', () => ({
   collection: jest.fn(),
+  deleteField: jest.fn(),
   doc: jest.fn(),
   documentId: jest.fn(),
   getDoc: jest.fn(),
@@ -13,6 +14,7 @@ jest.mock('firebase/firestore', () => ({
   setDoc: jest.fn(),
   updateDoc: jest.fn(),
   where: jest.fn(),
+  writeBatch: jest.fn(),
 }));
 
 afterEach(() => {
@@ -23,8 +25,6 @@ describe('toUserProfile', () => {
   it('normalises an old-style document', () => {
     const profile = toUserProfile('abc', {
       username: 'a',
-      name: 'A',
-      email: 'a@student.umn.ac.id',
       password: 'plain-text-secret',
       age: '21',
       gender: 'Female',
@@ -47,11 +47,15 @@ describe('toUserProfile', () => {
     expect(profile).not.toHaveProperty('password');
   });
 
-  it('works out age from the birth date and ignores the old age field', () => {
-    jest.useFakeTimers().setSystemTime(new Date(2026, 10, 15));
-    const profile = toUserProfile('abc', { birthDate: '2000-05-20', age: '99' });
-    expect(profile.age).toBe(26);
-    expect(profile.birthDate).toBe('2000-05-20');
+  it('uses the stored age number', () => {
+    expect(toUserProfile('abc', { age: 26 }).age).toBe(26);
+  });
+
+  it('never copies the private fields (name, email, birth date) into the public profile', () => {
+    const profile = toUserProfile('abc', { name: 'A B', email: 'a@student.umn.ac.id', birthDate: '2000-05-20', age: 26 });
+    expect(profile).not.toHaveProperty('name');
+    expect(profile).not.toHaveProperty('email');
+    expect(profile).not.toHaveProperty('birthDate');
   });
 
   it('reads friendFirst, which is false when missing', () => {

@@ -9,15 +9,12 @@ export interface Preferences {
   majorPreferences: MajorCode[];
 }
 
-// users/{uid}
+// users/{uid}  (readable by every verified UMN student, so it holds public data only)
 // Note: the old Android app also stored the plain-text password here. It is intentionally NOT part of this type.
 export interface UserProfile {
   uid: string;
   username: string;
-  name: string;
-  email: string;
-  age: number; // worked out from birthDate every time a profile is loaded
-  birthDate?: string; // 'YYYY-MM-DD'; missing on very old accounts that only stored an age
+  age: number; // stored as a number; refreshed from the private birth date by moveToPrivateAccount()
   gender: Gender;
   major?: MajorCode;
   schoolyear: string;
@@ -29,6 +26,13 @@ export interface UserProfile {
   friendFirst: boolean; // friend mode: only other friend-mode users are shown, any gender
   interests: string[];
   preference: Preferences;
+}
+
+// users/{uid}/private/account  (readable by the owner only)
+export interface PrivateAccount {
+  name: string; // full name, derived from the email at registration
+  email: string;
+  birthDate?: string; // 'YYYY-MM-DD'
 }
 
 export interface RegistrationInput {

@@ -47,7 +47,14 @@ export async function deleteAccount(password: string): Promise<void> {
     ops.push((b) => b.delete(match.ref));
   }
 
-  const own: DocumentReference[] = [doc(db, 'swipes', uid), doc(db, 'blocks', uid), doc(db, 'connections', uid), doc(db, 'users', uid)];
+  // The private document is a sub-collection document: deleting users/{uid} does not delete it.
+  const own: DocumentReference[] = [
+    doc(db, 'swipes', uid),
+    doc(db, 'blocks', uid),
+    doc(db, 'connections', uid),
+    doc(db, 'users', uid, 'private', 'account'),
+    doc(db, 'users', uid),
+  ];
   own.forEach((ref) => ops.push((b) => b.delete(ref)));
 
   await commit(ops);

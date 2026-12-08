@@ -12,6 +12,7 @@ import { WebScrollbar } from '../src/components/WebScrollbar';
 import { useThemeSettings } from '../src/constants/theme';
 import { AuthProvider, isSignedIn, useAuth } from '../src/providers/AuthProvider';
 import { ThemeProvider } from '../src/providers/ThemeProvider';
+import { moveToPrivateAccount } from '../src/services/users';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -37,6 +38,12 @@ function AuthGate() {
     if (!signedIn && !isPublic) router.replace('/onboarding');
     else if (signedIn && inAuthGroup) router.replace('/');
   }, [initializing, ready, user, segments, router]);
+
+  // One-time clean-up for accounts that still keep their email, full name and birth date in the public profile.
+  useEffect(() => {
+    if (!user || !isSignedIn(user)) return;
+    moveToPrivateAccount(user.uid, user.email).catch((e) => console.warn('Could not move private data', e));
+  }, [user]);
 
   return (
     <>

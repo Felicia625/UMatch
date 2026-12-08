@@ -13,8 +13,8 @@ import { useTheme } from '../../src/constants/theme';
 import { useAuth } from '../../src/providers/AuthProvider';
 import { deleteAccount } from '../../src/services/account';
 import { changePassword, friendlyAuthError, logout } from '../../src/services/auth';
-import { getUser, updateUser } from '../../src/services/users';
-import { UserProfile } from '../../src/types';
+import { getAccount, getUser, updateUser } from '../../src/services/users';
+import { PrivateAccount, UserProfile } from '../../src/types';
 import { yearPreferenceLabel } from '../../src/utils/preferences';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -30,6 +30,7 @@ export default function Profile() {
   const router = useRouter();
   const { user } = useAuth();
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [account, setAccount] = useState<PrivateAccount | null>(null); // full name and email: private
   const [pwOpen, setPwOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const { dialog, notify } = useDialog();
@@ -39,8 +40,12 @@ export default function Profile() {
     useCallback(() => {
       if (!user) return;
       let active = true;
-      getUser(user.uid)
-        .then((p) => active && setProfile(p))
+      Promise.all([getUser(user.uid), getAccount(user.uid).catch(() => null)])
+        .then(([p, acc]) => {
+          if (!active) return;
+          setProfile(p);
+          setAccount(acc);
+        })
         .catch(() => active && notify('Failed to load profile', 'Check your connection and try again.', 'alert-circle-outline'));
       return () => {
         active = false;
@@ -128,8 +133,8 @@ export default function Profile() {
         </Card>
 
         <Card title="Private Details">
-          <Row label="Full Name" value={profile?.name} />
-          <Row label="Email" value={profile?.email} />
+          <Row label="Full Name" value={account?.name} />
+          <Row label="Email" value={account?.email ?? user?.email ?? undefined} />
           <Row
             label="Password"
             value={

@@ -17,8 +17,8 @@ import { friendlyAuthError } from '../../src/services/auth';
 import { ageFromBirthDate } from '../../src/utils/age';
 import { oppositeGender } from '../../src/utils/preferences';
 import { uploadProfilePhoto } from '../../src/services/uploads';
-import { getUser, updateUser } from '../../src/services/users';
-import { MajorCode, Preferences, UserProfile } from '../../src/types';
+import { getAccount, getUser, moveToPrivateAccount, updateAccount, updateUser } from '../../src/services/users';
+import { MajorCode, PrivateAccount, Preferences, UserProfile } from '../../src/types';
 
 const majorOptions = MAJORS.map((m) => ({ value: m.code, label: m.label }));
 
@@ -32,6 +32,7 @@ export default function EditProfile() {
   const { user } = useAuth();
 
   const [loaded, setLoaded] = useState<UserProfile | null>(null);
+  const [account, setAccount] = useState<PrivateAccount | null>(null); // email and birth date: private, only the owner can read them
   const [saving, setSaving] = useState(false);
   const [photo, setPhoto] = useState<{ uri: string; base64: string } | null>(null); // newly picked photo, not uploaded yet
   const [username, setUsername] = useState('');
@@ -50,7 +51,7 @@ export default function EditProfile() {
     (!!photo ||
       username !== loaded.username ||
       bio !== loaded.bio ||
-      birthDate !== (loaded.birthDate ?? '') ||
+      birthDate !== (account?.birthDate ?? '') ||
       friendFirst !== loaded.friendFirst ||
       schoolyear !== loaded.schoolyear ||
       major !== (loaded.major ?? '') ||
@@ -119,13 +120,17 @@ export default function EditProfile() {
 
   useEffect(() => {
     if (!user) return;
-    getUser(user.uid)
-      .then((p) => {
-        if (!p) return notify('User data not found', undefined, 'alert-circle-outline');
+    // moveToPrivateAccount first: an old account may still keep its email and birth date in the public profile.
+    moveToPrivateAccount(user.uid, user.email)
+      .catch(() => undefined)
+      .then(() => Promise.all([getUser(user.uid), getAccount(user.uid)]))
+      .then(([p, acc]) => {
+        if (!p || !acc) return notify('User data not found', undefined, 'alert-circle-outline');
         setLoaded(p);
+        setAccount(acc);
         setUsername(p.username);
         setBio(p.bio);
-        setBirthDate(p.birthDate ?? '');
+        setBirthDate(acc.birthDate ?? '');
         setFriendFirst(p.friendFirst);
         setSchoolyear(p.schoolyear);
         setMajor(p.major ?? '');
@@ -206,7 +211,7 @@ export default function EditProfile() {
       const patch: Parameters<typeof updateUser>[1] = {
         username: username.trim(),
         bio: bio.trim(),
-        birthDate,
+        age, // public number; the birth date itself is saved in the private document below
         friendFirst,
         schoolyear,
         major: (major || undefined) as MajorCode | undefined,
@@ -217,6 +222,7 @@ export default function EditProfile() {
         patch.photoUrl = photoUrl;
         patch.photoVerified = false;
       }
+      await updateAccount(user.uid, { birthDate });
       await updateUser(user.uid, patch);
       skipGuard.current = true;
       router.back();
@@ -250,7 +256,7 @@ export default function EditProfile() {
 
           <FriendModeSwitch value={friendFirst} onChange={setFriendFirst} />
           <TextField placeholder="Username" value={username} onChangeText={setUsername} autoCapitalize="none" />
-          <TextField value={loaded.name} editable={false} style={{ opacity: 0.6 }} />
+          <TextField value={account?.name ?? ''} editable={false} style={{ opacity: 0.6 }} />
           <Text style={{ color: t.textSecondary, fontSize: 12, marginTop: -6, marginBottom: 12 }}>
             Your full name is set from your email and can't be changed.
           </Text>
@@ -258,7 +264,7 @@ export default function EditProfile() {
           <BirthDateField value={birthDate} onChange={setBirthDate} />
           <OptionPicker label="School year" value={schoolyear} onChange={setSchoolyear} options={yearOptions} />
           <OptionPicker label="Major" value={major} onChange={setMajor} options={majorOptions} />
-          <TextField value={loaded.email} editable={false} style={{ opacity: 0.6 }} />
+          <TextField value={account?.email ?? ''} editable={false} style={{ opacity: 0.6 }} />
           <TextField value={GENDERS.find((g) => g.code === loaded.gender)?.label ?? ''} editable={false} style={{ opacity: 0.6 }} />
 
           <Text style={[styles.section, { color: t.primary }]}>I want to connect with</Text>

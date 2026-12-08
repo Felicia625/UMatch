@@ -33,15 +33,34 @@ service cloud.firestore {
       return otherUid(get(/databases/$(database)/documents/matches/$(matchId)).data.users);
     }
 
+    // Rules work per document, not per field, so anything stored in users/{uid} can be read by every verified UMN student.
+    // The private data (full name, email, date of birth) therefore lives in users/{uid}/private/account, and the public
+    // document may not contain those three fields (the public document keeps only a number `age`).
+    function hasPrivateFields(d) { return 'email' in d || 'name' in d || 'birthDate' in d; }
+
     match /users/{uid} {
       allow read: if umnVerified();
       // Created right after sign-up, before the email is verified, so only the domain is checked here.
       allow create: if signedIn() && request.auth.uid == uid
-                    && request.auth.token.email.matches('.*@student[.]umn[.]ac[.]id');
+                    && request.auth.token.email.matches('.*@student[.]umn[.]ac[.]id')
+                    && !hasPrivateFields(request.resource.data);
+      // Removing the three fields from an old document (the one-time move to the private document) is allowed;
+      // adding them is not.
       allow update: if umnVerified() && request.auth.uid == uid
-                    && request.resource.data.get('name', null) == resource.data.get('name', null)
+                    && !hasPrivateFields(request.resource.data)
                     && request.resource.data.get('photoVerified', false) == resource.data.get('photoVerified', false);
       allow delete: if signedIn() && request.auth.uid == uid;
+
+      // Only the owner can read this document. The full name and the email are set once and cannot be changed afterwards.
+      match /private/account {
+        allow read: if umnVerified() && request.auth.uid == uid;
+        allow create: if signedIn() && request.auth.uid == uid
+                      && request.auth.token.email.matches('.*@student[.]umn[.]ac[.]id');
+        allow update: if umnVerified() && request.auth.uid == uid
+                      && request.resource.data.get('name', null) == resource.data.get('name', null)
+                      && request.resource.data.get('email', null) == resource.data.get('email', null);
+        allow delete: if signedIn() && request.auth.uid == uid;
+      }
     }
 
     // Everyone can read (the mutual-like check and "who liked me" need other people's documents), but a person can only

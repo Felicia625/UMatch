@@ -1,6 +1,6 @@
 const fs = require('fs');
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
-const { doc, getDoc, setDoc, updateDoc, deleteDoc, arrayRemove, arrayUnion } = require('firebase/firestore');
+const { doc, getDoc, setDoc, updateDoc, deleteDoc, deleteField, arrayRemove, arrayUnion } = require('firebase/firestore');
 
 let env;
 beforeAll(async () => {
@@ -15,8 +15,11 @@ beforeEach(async () => {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
-    await setDoc(doc(db, 'users/alice'), { uid: 'alice', username: 'alice', name: 'Alice Full', photoVerified: false });
-    await setDoc(doc(db, 'users/bob'), { uid: 'bob', username: 'bob', name: 'Bob Full' });
+    await setDoc(doc(db, 'users/alice'), { uid: 'alice', username: 'alice', age: 21, photoVerified: false });
+    await setDoc(doc(db, 'users/alice/private/account'), { name: 'Alice Full', email: 'alice@student.umn.ac.id', birthDate: '2005-01-01' });
+    await setDoc(doc(db, 'users/bob'), { uid: 'bob', username: 'bob' });
+    // An account made before the private document existed: the private data is still in the public document.
+    await setDoc(doc(db, 'users/legacy'), { uid: 'legacy', username: 'legacy', name: 'Legacy Full', email: 'legacy@student.umn.ac.id', birthDate: '2004-02-03', age: 22 });
     await setDoc(doc(db, 'swipes/alice'), { liked: ['bob'], passed: [] });
     await setDoc(doc(db, 'swipes/bob'), { liked: ['alice'], passed: [] });
     await setDoc(doc(db, 'swipes/dave'), { liked: ['erin'], passed: [] });
@@ -36,9 +39,48 @@ describe('users', () => {
   test('non-UMN / unverified account cannot read', () => assertFails(getDoc(doc(fake(), 'users/alice'))));
   test('verified UMN student can read', () => assertSucceeds(getDoc(doc(umn('bob'), 'users/alice'))));
   test('owner can update own bio', () => assertSucceeds(updateDoc(doc(umn('alice'), 'users/alice'), { bio: 'hello' })));
-  test('owner cannot change the full name', () => assertFails(updateDoc(doc(umn('alice'), 'users/alice'), { name: 'Other' })));
+  test('owner cannot put a full name, email or birth date into the public profile', async () => {
+    await assertFails(updateDoc(doc(umn('alice'), 'users/alice'), { name: 'Other' }));
+    await assertFails(updateDoc(doc(umn('alice'), 'users/alice'), { email: 'alice@student.umn.ac.id' }));
+    await assertFails(updateDoc(doc(umn('alice'), 'users/alice'), { birthDate: '2005-01-01' }));
+  });
+  test('a new public profile cannot contain the private fields', async () => {
+    await assertFails(setDoc(doc(umn('carol'), 'users/carol'), { uid: 'carol', username: 'carol', email: 'carol@student.umn.ac.id' }));
+    await assertSucceeds(setDoc(doc(umn('carol'), 'users/carol'), { uid: 'carol', username: 'carol', age: 20 }));
+  });
+  test('an old account can remove its private fields from the public profile (the one-time move)', () =>
+    assertSucceeds(updateDoc(doc(umn('legacy'), 'users/legacy'), { name: deleteField(), email: deleteField(), birthDate: deleteField(), age: 22 })));
+  test('an old account cannot edit its profile until the private fields are removed', () =>
+    assertFails(updateDoc(doc(umn('legacy'), 'users/legacy'), { bio: 'x' })));
   test('owner cannot set photoVerified', () => assertFails(updateDoc(doc(umn('alice'), 'users/alice'), { photoVerified: true })));
   test("another user cannot update someone's profile", () => assertFails(updateDoc(doc(umn('bob'), 'users/alice'), { bio: 'x' })));
+});
+
+describe('users/{uid}/private/account (full name, email, birth date)', () => {
+  const acc = (ctx, uid) => doc(ctx, `users/${uid}/private/account`);
+  test('another verified UMN student cannot read it', () => assertFails(getDoc(acc(umn('bob'), 'alice'))));
+  test('a guest and an unverified account cannot read it', async () => {
+    await assertFails(getDoc(acc(guest(), 'alice')));
+    await assertFails(getDoc(acc(fake(), 'alice')));
+  });
+  test('the owner can read it', () => assertSucceeds(getDoc(acc(umn('alice'), 'alice'))));
+  test('the owner can change the birth date', () => assertSucceeds(updateDoc(acc(umn('alice'), 'alice'), { birthDate: '2004-12-31' })));
+  test('the owner cannot change the full name or the email', async () => {
+    await assertFails(updateDoc(acc(umn('alice'), 'alice'), { name: 'Other' }));
+    await assertFails(updateDoc(acc(umn('alice'), 'alice'), { email: 'other@student.umn.ac.id' }));
+  });
+  test("nobody can write someone else's private document", async () => {
+    await assertFails(updateDoc(acc(umn('bob'), 'alice'), { birthDate: '1999-01-01' }));
+    await assertFails(setDoc(acc(umn('bob'), 'alice'), { name: 'x', email: 'x@student.umn.ac.id' }));
+  });
+  test('the owner can create it at sign-up (before the email is verified) but a non-UMN account cannot', async () => {
+    const unverifiedUmn = env.authenticatedContext('dora', { email: 'dora@student.umn.ac.id', email_verified: false }).firestore();
+    await assertSucceeds(setDoc(acc(unverifiedUmn, 'dora'), { name: 'Dora Full', email: 'dora@student.umn.ac.id', birthDate: '2005-05-05' }));
+    await assertFails(setDoc(acc(fake(), 'mallory'), { name: 'M', email: 'mallory@example.com' }));
+  });
+  test('only the document named "account" exists in the private folder', () =>
+    assertFails(setDoc(doc(umn('alice'), 'users/alice/private/other'), { x: 1 })));
+  test('the owner can delete it (account deletion)', () => assertSucceeds(deleteDoc(acc(umn('alice'), 'alice'))));
 });
 
 describe('swipes, blocks, favorites', () => {
