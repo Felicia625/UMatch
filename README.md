@@ -1,7 +1,9 @@
 # UMatch — Connecting UMN Students
+<img width="1265" height="1044" alt="logo" src="https://github.com/user-attachments/assets/1eaf676b-36f5-4de5-a551-0e4262bdb75a" />
 
 **Final Project, IF671 — Mobile Cross-Platform Programming**
 Informatics Study Program, Faculty of Engineering and Informatics, Universitas Multimedia Nusantara (UMN), 2026
+
 
 UMatch is an app for Universitas Multimedia Nusantara students to meet each other, either by **matching** (the default mode) or as **friends** (Friend Mode). Only verified UMN student e-mail addresses (`@student.umn.ac.id`) can register. It is one TypeScript codebase (React Native with Expo) that runs as a website, an Android app and a Windows app, and it uses Firebase as its backend.
 
