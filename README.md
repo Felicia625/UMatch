@@ -1,177 +1,210 @@
-# UMatch
+# UMatch — Connecting UMN Students
 
-<img width="1265" height="1044" alt="logo" src="https://github.com/user-attachments/assets/e7423fb3-d7ad-47ea-87e1-75800ae0c5b3" />
+**Final Project, IF671 — Mobile Cross-Platform Programming**
+Informatics Study Program, Faculty of Engineering and Informatics, Universitas Multimedia Nusantara (UMN), 2026
 
+UMatch is an app for Universitas Multimedia Nusantara students to meet each other, either by **matching** (the default mode) or as **friends** (Friend Mode). Only verified UMN student e-mail addresses (`@student.umn.ac.id`) can register. It is one TypeScript codebase (React Native with Expo) that runs as a website, an Android app and a Windows app, and it uses Firebase as its backend.
 
-UMatch is a mobile and web app for Universitas Multimedia Nusantara (UMN) students to meet each other, either by **matching** (the default mode) or as **friends** (Friend Mode). It is a rewrite of the original native Android (Kotlin) app in **React Native with Expo and TypeScript**, using **Firebase** for the backend.
+\---
 
+## 1\. Group
 
-## Features
+**Group name:** Group 1 — UMatch
 
-**Account**
-- Sign up and log in with a UMN student email (`@student.umn.ac.id`) and email verification; forgot password by reset email.
-- Date of birth instead of age (minimum age 17). The date of birth is private; the public profile stores only the age as a number, which is refreshed from the date of birth after sign-in.
-- A public **username** is shown everywhere. The full name (taken from the email), the email and the date of birth are kept in a private document that only their owner can read.
-- Edit profile with photo upload, unsaved-changes warning, change password, delete account (asks for the password first).
+|Name|NIM|Role|
+|-|-|-|
+|Eufrat Algaws|00000106760|Manual QA, milestone report, demo video|
+|Felicia Sabatini Gunawan|00000093843|Main developer (setup, Firebase, security rules, tests, deployment)|
+|Vanessa Audrelia Christianto|00000104990|Main frontend developer (UI refinement, user feedback, requirement checks)|
 
-**Discover**
-- Swipe deck with like / pass, a match dialog, and a filter linked to "I want to connect with" (batch and major).
-- Two modes, switched with the Friend Mode switch on the Profile tab:
-  - **Match mode** (default): you meet people of the opposite gender who are also in Match mode.
-  - **Friend Mode**: you meet other Friend Mode users of any gender.
-- You can only like people in the same mode. The like icon is a heart in Match mode and a handshake / thumbs-up in Friend Mode.
-- Empty and error states with Adjust filters and Refresh buttons.
+\---
 
-**Likes**
-- *Who liked me*: people who liked you in the mode you are in now. The mode of a like is stored when the like is made, so it stays even if the other person switches mode later. A notice tells you how many people liked you in the other mode and have not been liked back.
-- *People I liked*: with a Match / Friend badge per like and unlike with confirmation.
-- *People I passed*: undo a pass.
-- Search by username on all three lists.
+## 2\. Links
 
-**Matches and chat**
-- Matches list (Active / Inactive / Blocked), All / Match / Friend filter, favourites, block and unblock.
-- Chat with reply, edit, delete, pin and copy; Enter sends and Shift+Enter makes a new line on the web.
-- **AI conversation starters** in Bahasa Indonesia (Gemini through Firebase AI Logic, 5 requests per day, built-in ideas as fallback).
-- Local notifications for new matches and messages.
+|What|Link|
+|-|-|
+|Source code (repository)|https://github.com/Felicia625/UMatch|
+|Live website|https://umatch-theta.vercel.app|
+|Release page (Android APK and Windows installer, v1.0.0)|https://github.com/Felicia625/UMatch/releases|
+|**Direct APK \& EXE download**|https://umatch-theta.vercel.app/download|
+|**Demo video**|https://www.youtube.com/watch?v=M0Bw0OsRZ\_0|
+|Google Play|not published|
+|Final report (PDF)|see the submitted file]|
 
-**Connections graph**
-- A force-directed graph (in the style of Obsidian's graph view) of a person's matches and the matches of those people. Pictures grow with the number of connections, pink lines are Match connections and orange lines are Friend connections.
-- Drag a picture to move it, drag the background to pan, zoom with the buttons, the mouse wheel (web) or two fingers (full screen on a phone). Hover (web) or hold / drag (phone) a picture to light up the shortest way to the person in the middle.
-- Each person decides whether their connections are visible to others (default: hidden).
+The APK is installed by hand (not through Google Play): allow installing apps from unknown sources when Android asks. The Windows installer is not code-signed, so Windows SmartScreen shows a warning.
 
-**Web / desktop**
-- Same app in the browser. At 900 px wide or more it shows an icon-only navigation rail (Home, Matches, Profile, Guide, Settings) with hover labels; phones keep the bottom tabs.
-- Right-click menus on chat messages, custom scrollbar, custom dialogs instead of browser pop-ups.
+\---
 
-**Other**
-- Light and dark theme, first-run tutorial, Guide, Settings, Terms and Conditions.
+## 3\. Demo credentials (test accounts only)
 
-## Tech stack
+Use these test accounts to try the app. They are made for testing and are **not real accounts and not real passwords**.
 
-| Area | Technology |
-|---|---|
-| App | React Native, Expo (SDK 57), TypeScript |
-| Navigation | Expo Router (file based; stack + tabs) |
-| Backend | Firebase Authentication, Cloud Firestore, Firebase AI Logic (Gemini) |
-| Photos | Cloudinary (unsigned upload) |
-| Notifications | `expo-notifications` (local only, no push) |
-| Tests | Jest (`jest-expo`), Firestore rules tests with the Firebase emulator |
+|Account|E-mail|Password|Mode|
+|-|-|-|-|
+|Test user 1|felicia.sabatini@student.umn.ac.id|feli123|Friend|
+|Test user 2|vanessa.audrelia@student.umn.ac.id|vanessa31|Friend|
 
-## Getting started
+Notes:
 
-### Prerequisites
-- Node.js (LTS) and npm
-- A Firebase project with a Web app, Email/Password sign-in turned on, and Cloud Firestore created
-- Expo Go on a phone, or an emulator, or just a browser (`w` in the Expo CLI)
+* The app only accepts `@student.umn.ac.id` addresses, and an account must have a **verified e-mail** before it can log in, so the test accounts must already be verified.
+* Two accounts are listed so that a match and a chat can be tried: both users must like each other, and in Match mode they must be of opposite gender (Friend Mode users of any gender can match each other).
 
-### Install
-1. Create the Expo project and bring the code in:
-   ```bash
-   npx create-expo-app@latest umn-dating
-   cd umn-dating
-   npm run reset-project   # then delete the generated app-example/ folder
-   ```
-   Copy this repository's `app/`, `src/`, `assets/`, `__tests__/`, `rules-tests/`, `jest.config.js` and `.env.example` into the project (overwrite `app/`).
-2. Install the dependencies:
-   ```bash
-   npx expo install firebase @react-native-async-storage/async-storage expo-splash-screen expo-image \
-     expo-image-picker expo-notifications expo-clipboard expo-screen-orientation \
-     react-native-gesture-handler react-native-reanimated
-   ```
-   If Expo says Reanimated needs `react-native-worklets`, run `npx expo install react-native-worklets` as well.
-3. Configure `app.json`:
-   - `"name": "UMatch"`, `"scheme": "umndating"`, `"android.package": "com.example.datingapp"`
-   - `icon` → `./assets/icon.png`, Android `adaptiveIcon.foregroundImage` → `./assets/adaptive-icon.png` (`backgroundColor` `#FFFFFF`), `web.favicon` → `./assets/favicon.png`
-   - plugins: `expo-splash-screen` with `image` `./assets/splash-icon.png`, `expo-image-picker` (with a camera permission text such as "Allow UMatch to use the camera for your profile photo."), and `expo-notifications` with `icon` `./assets/notification-icon.png`
-4. Create `.env` from `.env.example` (see below).
-5. Publish the Firestore rules (see below).
-6. Start the app:
-   ```bash
-   npx expo start        # press w for the web version, scan the QR code for a phone
-   npx expo start -c     # the same, with a clean cache (after changing .env)
-   ```
+\---
 
-> Expo Go is fine for everything except the custom notification icon and the UMatch app icon, which only show in a development build (`npx expo run:android` or EAS Build). Notifications are local, so no push setup is needed.
+## 4\. Features
 
-### Environment variables (`.env`)
+* **Account:** register and log in with a UMN e-mail, e-mail verification, password reset, edit profile with photo, change password, delete account.
+* **Discover:** swipe deck with like and pass, "It's a Match!" dialog, filter by school year and major. Two modes: Match mode (default) and Friend Mode.
+* **Likes:** who liked me, people I liked, people I passed (with undo).
+* **Matches and chat:** match list (Active, Inactive, Blocked), favourites, block and unblock; chat with reply, edit, delete and pin; AI conversation starters (Gemini through Firebase AI Logic, limited per day, with built-in ideas as a fallback).
+* **Connections graph:** a graph of who is connected to whom (pink lines are Match connections, orange lines are Friend connections); each user decides whether their connections are visible.
+* **Notifications:** local notifications for new matches and messages (no push notifications).
+* **Platforms:** website, Android (APK) and Windows (an Electron window that opens the website). An iOS app was not built.
+* **Other:** light and dark theme, Guide, Settings, Terms and Conditions.
 
-| Variable | Purpose |
-|---|---|
-| `EXPO_PUBLIC_FIREBASE_API_KEY`, `..._AUTH_DOMAIN`, `..._PROJECT_ID`, `..._STORAGE_BUCKET`, `..._MESSAGING_SENDER_ID`, `..._APP_ID` | Firebase web app config (Firebase console → Project settings → Your apps) |
-| `EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME`, `EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET` | Profile photo upload |
-| `EXPO_PUBLIC_GEMINI_MODEL` | Optional. A Gemini model name with a free tier; leave empty to use only the built-in conversation starters |
+\---
 
-Everything with the `EXPO_PUBLIC_` prefix is bundled into the app, so never put a secret in it. Do not commit `.env`.
+## 5\. Tech stack
 
-### Firebase setup
-- **Authentication**: enable Email/Password. Accounts must verify their email before they can log in.
-- **Firestore rules**: the rules are in `firestore.rules`. Publish them with `firebase deploy --only firestore:rules` (or copy the file into Firebase console → Firestore → Rules and press Publish). Republish after every change to that file. An app version built before the private-data change cannot register or edit a profile once the new rules are published, so release a new app build at the same time.
-- **AI conversation starters** (optional): Firebase console → AI Logic → Get started → Gemini Developer API, then set `EXPO_PUBLIC_GEMINI_MODEL`. Without it the app uses the built-in ideas only.
-- Deleting users in the Firestore console does not delete their login. Remove them in Authentication → Users too, or use *Delete account* in the app.
+|Area|Technology|
+|-|-|
+|App|React Native 0.88, Expo \~58.1 (SDK 58), TypeScript|
+|Navigation|Expo Router (file-based routing)|
+|Backend|Firebase Authentication, Cloud Firestore, Firebase AI Logic (Gemini). There is no custom server or REST API.|
+|Photos|Cloudinary (unsigned upload preset)|
+|Windows app|Electron and electron-builder (folder `desktop/`)|
+|Tests|Jest (`jest-expo`), React Native Testing Library, Firestore Security Rules tests (Firebase emulator), k6 load test|
+|Delivery|GitHub Actions (CI), Vercel (website), EAS Build (Android \& Windows), GitHub Releases|
 
-## Data model (Cloud Firestore)
+\---
 
-| Collection | Content |
-|---|---|
-| `users/{uid}` | username, age (a number), gender (`M`/`F`), major, schoolyear, bio, photoUrl, `friendFirst` (Friend Mode), preference (batch, majors). Readable by every verified UMN student, so it holds no name, email or birth date |
-| `users/{uid}/private/account` | name, email, birthDate. Only the owner can read it; the name and the email cannot be changed after sign-up. Accounts made before this document existed are moved to it when their owner signs in |
-| `swipes/{uid}` | `liked[]`, `passed[]`, `likeModes` (`{ otherUid: 'friend' \| 'dating' }`, the mode each like was made in) |
-| `matches/{uidA_uidB}` (ids sorted) | `users[]`, `friend` (mode of the match), `modeHistory[]`, `lastMessage`, `lastSenderId`, `timestamp`; subcollection `chats/{id}` with the messages |
-| `blocks/{uid}` | `blockedUsers[]` |
-| `favorites/{uid}` | `favoriteUsers[]` |
-| `connections/{uid}` | `visible`, `partners[]`, `friends[]`: the small public document the connections graph is drawn from, written only by its owner |
+## 6\. Run the project locally
 
-## Project structure
+### 6.1 Prerequisites
+
+* Node.js 22 (LTS) and npm
+* A Firebase project with a **Web app**, **Email/Password** sign-in turned on and **Cloud Firestore** created
+* A Cloudinary account with an **unsigned upload preset** (for profile photos)
+* Optional, for AI conversation starters: Firebase AI Logic with the Gemini Developer API turned on
+* Optional, for the Firestore rules tests: Java 21 (the Firebase CLI is installed with `npm install`)
+* Optional, for an Android build: Android Studio, or an Expo account for EAS Build
+
+### 6.2 Clone and install
+
+```bash
+git clone https://github.com/Felicia625/UMatch.git
+cd UMatch
+npm install
+```
+
+### 6.3 Configure
+
+Copy `.env.example` to `.env` and fill in the values. Never commit `.env`.
+
+```bash
+cp .env.example .env        # on Windows PowerShell: Copy-Item .env.example .env
+```
+
+|Variable|Purpose|
+|-|-|
+|`EXPO\_PUBLIC\_FIREBASE\_API\_KEY`, `EXPO\_PUBLIC\_FIREBASE\_AUTH\_DOMAIN`, `EXPO\_PUBLIC\_FIREBASE\_PROJECT\_ID`, `EXPO\_PUBLIC\_FIREBASE\_STORAGE\_BUCKET`, `EXPO\_PUBLIC\_FIREBASE\_MESSAGING\_SENDER\_ID`, `EXPO\_PUBLIC\_FIREBASE\_APP\_ID`|Firebase web app settings (Firebase console, Project settings, Your apps)|
+|`EXPO\_PUBLIC\_CLOUDINARY\_CLOUD\_NAME`, `EXPO\_PUBLIC\_CLOUDINARY\_UPLOAD\_PRESET`|Profile photo upload|
+|`EXPO\_PUBLIC\_GEMINI\_MODEL`|Optional. Name of a Gemini model; leave empty to use only the built-in conversation starters|
+
+Everything with the `EXPO\_PUBLIC\_` prefix is bundled into the app, so no secret belongs in it.
+
+Then publish the security rules to your Firebase project (needs `firebase login`):
+
+```bash
+npx firebase deploy --only firestore:rules
+```
+
+### 6.4 Run
+
+```bash
+npx expo start          # press w to open the website
+npx expo start -c       # the same, with a clean cache (use it after changing .env)
+```
+
+* **Website:** press `w` in the Expo CLI. This is the quickest way to try the app.
+* **Android:** UMatch uses a native module that Expo Go does not include, so Expo Go cannot run it. Use a build instead: `npx expo run:android` (Android Studio and a device or emulator) or `eas build -p android --profile preview` (APK).
+* **Production web build:** `npx expo export -p web \&\& node scripts/inject-meta.js` (output in `dist/`).
+* **Windows installer:** `cd desktop \&\& npm install \&\& npm run dist`.
+
+### 6.5 Tests
+
+```bash
+npm test                # Jest unit and UI tests
+npx jest --coverage     # with a coverage table
+npx tsc --noEmit        # type check
+npm run test:rules      # Firestore Security Rules tests (starts the Firebase emulator, needs Java)
+```
+
+Load test with k6 (it creates 50 test accounts in the Firebase project, so use a test project, not production):
+
+```bash
+k6 run -e API\_KEY=<firebase web api key> -e PROJECT\_ID=<firebase project id> loadtest.js
+```
+
+Latest results: 119 Jest tests in 14 suites and 68 rules tests, all passing; 89.55% line coverage of the covered code. The checks also run in GitHub Actions (`.github/workflows/ci.yml`) on every push.
+
+\---
+
+## 7\. Project structure
 
 ```
-app/                    Expo Router screens
-  (auth)/               onboarding, login, register
-  (tabs)/               Home (discover), Matches, Profile
-  chat/  lists/  profile/   chat, liked/passed lists, profile view and edit
-  connections.tsx  guide.tsx  settings.tsx  terms.tsx
+app/                  Screens (Expo Router): (auth), (tabs), chat, profile, lists, connections, settings, guide, terms, download
 src/
-  components/           UI pieces (swipe deck, chat, graph, side navigation, dialogs, ...)
-  services/             all Firebase access (auth, users, swipes, likes, matches, chat, connections, AI starters)
-  providers/            auth and theme providers
-  utils/                pure logic (age, validation, who-can-see-whom, like modes, force layout, ...)
-  constants/  types/  config/  hooks/  setup/
-assets/                 icons, logo (umatch-logo.svg is the source of the generated PNGs)
-__tests__/              Jest unit tests
-rules-tests/            Firestore security rules tests
+  components/         UI parts (swipe deck, chat, connections graph, dialogs, side navigation, ...)
+  services/           All Firebase access (auth, users, swipes, likes, matches, chat, connections, starters, uploads, notifications, account)
+  providers/ hooks/   Auth and theme providers, useMatches
+  utils/ constants/   Pure logic (validation, age, preferences, like modes, graph layout, ...), options, theme
+  config/ types/      Firebase start-up, TypeScript types
+\_\_tests\_\_/            Jest unit and UI tests
+rules-tests/          Firestore Security Rules tests
+desktop/              Electron wrapper for the Windows installer
+scripts/              inject-meta.js (runs after the web export)
+.github/workflows/    ci.yml (CI pipeline)
+firestore.rules       Firestore Security Rules
+firestore.indexes.json, firebase.json, app.json, eas.json, vercel.json, loadtest.js
 ```
 
-All Firebase access lives in `src/services/`, so moving to another backend later means replacing those files.
+\---
 
-## Tests
+## 8\. Backend and database
 
-**Unit tests (Jest)**
-```bash
-npx expo install jest-expo jest @types/jest --dev
-```
-Add `"types": ["jest"]` to `compilerOptions` in `tsconfig.json` and `"test": "jest"` to the `scripts` in `package.json` (do not add a `"jest"` key: the configuration is in `jest.config.js`).
-```bash
-npm test                 # one run
-npx jest --coverage      # with a coverage table
-npx jest likeModes       # only files whose name contains "likeModes"
-npx tsc --noEmit         # type check
-```
-The tests cover the pure logic: age from birth date, names from the email, registration validation, who-can-see-whom, like modes, the force layout and shortest path, year preferences, conversation starters, and the Firestore document normaliser.
+UMatch has **no custom backend or REST API**. The app talks directly to Firebase, and the **Firestore Security Rules** (`firestore.rules`) are the only server-side protection. The database is Cloud Firestore (NoSQL); its structure is described in Chapter 2.2 of the final report. Main collections:
 
-**Firestore rules tests**: `rules-tests/firestore.rules.test.js` uses `@firebase/rules-unit-testing` and expects the Firebase emulator on `127.0.0.1:8080` and the rules in the file `firestore.rules` in the project root.
+|Collection|Content|
+|-|-|
+|`users/{uid}`|Public profile: username, gender, major, school year, bio, photo, Friend Mode flag, preferences|
+|`users/{uid}/private/account`|Private data (full name, e-mail, birth date), readable only by the owner|
+|`swipes/{uid}`, `blocks/{uid}`, `favorites/{uid}`|Likes and passes (with the mode of each like), blocked users, favourite matches|
+|`matches/{uidA\_uidB}` and `chats/{id}` below it|A match (ids sorted) and its messages|
+|`connections/{uid}`|Public document the connections graph is drawn from|
 
-## Notifications
+Because there is no server database to export, no database dump is included. The structure is defined by the rules and described in the report.
 
-Only local notifications are used (`expo-notifications`, no push, no FCM token, no server). `NotificationWatcher` listens to the signed-in user's matches and posts a notification for a new match and for a new incoming message; tapping it opens the chat. They only fire while the app process is running, and can be turned off in Settings.
+\---
 
-## Known limitations
-- Enforcement of "same mode / opposite gender" and of hidden connections happens in the app; a modified client could still read other users' data. Real enforcement belongs on a server.
-- Photo verification from the Android app was not ported: `photoVerified` stays false and no badge is shown.
-- No push notifications (see above).
-- The AI conversation starters depend on Firebase AI Logic working in your Expo setup and on the free-tier quota shared by all users of the project; if it fails the app falls back to the built-in ideas.
-- Not tested on every device and screen size yet, so expect small fixes.
+## 9\. Security in short
 
-## More documentation
-`MIGRATION_NOTES.md` has the screen map from the Kotlin app, the problems found in the original app, and the decisions made during the rewrite.
+Only verified UMN accounts can read profiles; users can write only their own documents; a match needs a mutual like; only the two members of a match can read or write its chat, and the sender must be the signed-in user. The full name, e-mail and birth date are in a private document. The app contains no secret: Firebase web settings only identify the project and access is decided by the rules. Details and known limitations are in Chapters 2.5 and 3.3 of the final report.
 
-## Branding
-Colours live in `src/constants/theme.ts`: UMN dark blue `#0D346E` (primary), logo blue `#0661C6` (accent) and `#4E89CE` (light accent). Dark mode uses a lighter primary (`#3C7CC6`) so text and icons stay readable.
+\---
+
+## 10\. Known limitations
+
+* Notifications are local only (no push notifications).
+* The daily AI limit is enforced in the app only, and some rules (for example, who can see connections) are applied in the app and not in the database rules.
+* The Windows installer is not code-signed.
+* One Firebase project is used for development and production; there is no staging environment.
+
+The full list is in Table 8 of the final report.
+
+\---
+
+## 11\. License
+
+No license has been chosen for this project (course work).
+
